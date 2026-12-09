@@ -27,8 +27,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
       - name: Extract application source
         run: |
           mkdir -p deploy-src
@@ -49,6 +47,12 @@ jobs:
             git commit -m "Apply role-aware edit actions and login error details"
             git push origin HEAD:main
           fi
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 12266719
+          accept-android-sdk-licenses: true
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
       - name: Install dependencies and build web app
         working-directory: deploy-src/halaqat-system
         run: npm install && npm run build
