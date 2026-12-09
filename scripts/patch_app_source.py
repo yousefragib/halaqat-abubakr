@@ -42,5 +42,21 @@ if old_actions in source:
 elif new_actions not in source:
     raise SystemExit("Could not locate the row actions; refusing a partial patch.")
 
+old_map = "const notifications=recipients.map(r=>({recipient_id:r.id,title,body,category:'general'}));"
+new_map = "const notifications=recipients.map((r: {id: string})=>({recipient_id:r.id,title,body,category:'general'}));"
+if old_map in source:
+    source = source.replace(old_map, new_map, 1)
+elif new_map not in source:
+    raise SystemExit("Could not locate recipient mapping; refusing a partial patch.")
+
 target.write_text(source, encoding="utf-8")
-print("Patch verified: teacher activity edit action visible; destructive delete remains manager-only.")
+
+vite_env = target.parent / "vite-env.d.ts"
+vite_env.write_text('/// <reference types="vite/client" />\n', encoding="utf-8")
+
+updated = target.read_text(encoding="utf-8")
+assert "const canEdit=canManage||(activity&&profile.role==='teacher');" in updated
+assert "const notifications=recipients.map((r: {id: string})=>" in updated
+assert "payload?.error||payload?.message" in updated
+assert vite_env.exists()
+print("Verified: teacher edit action enabled for activity records; delete remains manager-only; login errors are shown; Vite client types are declared.")
