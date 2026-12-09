@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "halaqat-system.zip"
+      - ".github/workflows/android-apk.yml"
 
 permissions:
   contents: read
