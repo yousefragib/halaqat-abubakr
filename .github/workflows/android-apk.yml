@@ -7,9 +7,10 @@ on:
     paths:
       - "halaqat-system.zip"
       - ".github/workflows/android-apk.yml"
+      - "scripts/patch_app_source.py"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -33,6 +34,21 @@ jobs:
           mkdir -p deploy-src
           unzip -q halaqat-system.zip -d deploy-src
           test -f deploy-src/halaqat-system/package.json
+      - name: Apply app fixes and publish updated source archive
+        run: |
+          python3 scripts/patch_app_source.py deploy-src/halaqat-system/src/App.tsx
+          rm -f halaqat-system-patched.zip
+          cd deploy-src
+          zip -qr ../halaqat-system-patched.zip halaqat-system
+          cd ..
+          mv halaqat-system-patched.zip halaqat-system.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add halaqat-system.zip
+          if ! git diff --cached --quiet; then
+            git commit -m "Apply role-aware edit actions and login error details"
+            git push origin HEAD:main
+          fi
       - name: Install dependencies and build web app
         working-directory: deploy-src/halaqat-system
         run: npm install && npm run build
