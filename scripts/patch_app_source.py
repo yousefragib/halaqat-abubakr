@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+from pathlib import Path
+import sys
+
+target = Path(sys.argv[1])
+source = target.read_text(encoding="utf-8")
+
+old_login = """     const {data,error}=await supabase.functions.invoke('code-login',{body:{code}});
+     if(error)throw new Error('تعذر الاتصال بخدمة تسجيل الدخول. تحقق من الإنترنت ثم أعد المحاولة.');"""
+new_login = """     const {data,error}=await supabase.functions.invoke('code-login',{body:{code}});
+     if(error){
+       let detail='';
+       try{const context=(error as any).context;if(context&&typeof context.clone==='function'){const payload=await context.clone().json();detail=payload?.error||payload?.message||'';}}catch{}
+       throw new Error(detail||'تعذر الاتصال بخدمة تسجيل الدخول. تحقق من الإنترنت ثم أعد المحاولة.');
+     }"""
+if old_login in source:
+    source = source.replace(old_login, new_login, 1)
+elif "payload?.error||payload?.message" not in source:
+    raise SystemExit("Could not locate the login error handler; refusing a partial patch.")
+
+old_activity = """ const activity=['attendance','memorization','evaluations'].includes(tab);
+ const add=async(e:FormEvent)=>{"""
+new_activity = """ const activity=['attendance','memorization','evaluations'].includes(tab);
+ const canEdit=canManage||(activity&&profile.role==='teacher');
+ const add=async(e:FormEvent)=>{"""
+if old_activity in source:
+    source = source.replace(old_activity, new_activity, 1)
+elif "const canEdit=canManage||(activity&&profile.role==='teacher');" not in source:
+    raise SystemExit("Could not locate the activity permission block; refusing a partial patch.")
+
+old_header = "{canManage&&tab!=='notifications'&&<th>إجراءات</th>}"
+new_header = "{canEdit&&tab!=='notifications'&&<th>إجراءات</th>}"
+if old_header in source:
+    source = source.replace(old_header, new_header, 1)
+elif new_header not in source:
+    raise SystemExit("Could not locate the action header; refusing a partial patch.")
+
+old_actions = """{canManage&&tab!=='notifications'&&<td>{r._pending?<span className="pill pending">محلي</span>:<div className="row-actions"><button className="soft-button" type="button" onClick={()=>{setEditingId(r.id);setForm((f:any)=>({...f,...r,full_name:r.full_name||'',phone:r.phone||'',address:r.address||'',name:r.name||'',description:r.description||'',location:r.location||'',capacity:r.capacity??'',attendance_status:r.status||'present',note:r.note||'',notification_title:r.title||'',notification_body:r.body||''}));setShowAdd(true);window.scrollTo({top:0,behavior:'smooth'});}}>تعديل</button><button className="soft-button danger-button" type="button" onClick={()=>remove(r.id)}>حذف</button></div>}</td>}"""
+new_actions = """{canEdit&&tab!=='notifications'&&<td>{r._pending?<span className="pill pending">محلي</span>:<div className="row-actions"><button className="soft-button" type="button" onClick={()=>{setEditingId(r.id);setForm((f:any)=>({...f,...r,full_name:r.full_name||'',phone:r.phone||'',address:r.address||'',name:r.name||'',description:r.description||'',location:r.location||'',capacity:r.capacity??'',attendance_status:r.status||'present',note:r.note||'',notification_title:r.title||'',notification_body:r.body||''}));setShowAdd(true);window.scrollTo({top:0,behavior:'smooth'});}}>تعديل</button>{canManage&&<button className="soft-button danger-button" type="button" onClick={()=>remove(r.id)}>حذف</button>}</div>}</td>}"""
+if old_actions in source:
+    source = source.replace(old_actions, new_actions, 1)
+elif new_actions not in source:
+    raise SystemExit("Could not locate the row actions; refusing a partial patch.")
+
+target.write_text(source, encoding="utf-8")
+print("Patch verified: teacher activity edit action visible; destructive delete remains manager-only.")
