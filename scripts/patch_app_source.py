@@ -123,6 +123,13 @@ for line in source.splitlines():
     normalized_lines.append(line)
 source = "\n".join(normalized_lines) + "\n"
 
+print("=== APP DATA HANDLER ===")
+for idx, line in enumerate(source.splitlines()[128:185], 129):
+    print(f"{idx}: {line}")
+print("=== APP FORM ===")
+for idx, line in enumerate(source.splitlines()[188:205], 189):
+    print(f"{idx}: {line}")
+
 target.write_text(source, encoding="utf-8")
 
 vite_env = target.parent / "vite-env.d.ts"
