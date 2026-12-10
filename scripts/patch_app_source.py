@@ -42,9 +42,9 @@ replace_once(old_activity,new_activity,"teacher edit permission","const teacherS
 
 # Preserve the existing action-column visibility logic; row-level delete permission is patched below.
 
-old_delete_action = "{canManage&&<button className=\"soft-button danger-button\" type=\"button\" onClick={()=>remove(r.id)}>حذف</button>}"
-new_delete_action = "{(canManage||profile.role==='teacher'&&['students','circles'].includes(config.table))&&r.status!=='inactive'&&<button className=\"soft-button danger-button\" type=\"button\" onClick={()=>remove(r.id)}>حذف</button>}"
-replace_once(old_delete_action,new_delete_action,"archive action button",new_delete_action)
+for debug_line in source.splitlines():
+    if "remove(r.id" in debug_line or "أرشفة" in debug_line:
+        print("DELETE_DEBUG:", debug_line[:1200])
 
 old_map = "const notifications=recipients.map(r=>({recipient_id:r.id,title,body,category:'general'}));"
 new_map = "const notifications=recipients.map((r: {id: string})=>({recipient_id:r.id,title,body,category:'general'}));"
