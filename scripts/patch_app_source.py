@@ -198,10 +198,15 @@ old_notification_map = "const notifications=recipients.map((r: {id: string})=>({
 new_notification_map = "const notifications=recipients.map((r: {id:string;phone:string|null;whatsapp_opt_in:boolean})=>({id:crypto.randomUUID(),recipient_id:r.id,title,body,category:form.notification_audience==='specific'?'specific':'general',priority:form.notification_priority,channel:form.notification_channel}));"
 replace_once(old_notification_map,new_notification_map,"notification metadata payload","priority:form.notification_priority")
 
-old_notification_insert = """const {error}=await supabase.from('notifications').insert(notifications);
-      if(error)throw error;"""
-new_notification_insert = """const {error}=await supabase.from('notifications').insert(notifications);
-      if(error)throw error;
+notification_insert_marker = "supabase.from('notifications').insert(notifications)"
+if "notification_deliveries').insert(deliveries)" not in source:
+    notification_insert_index = source.find(notification_insert_marker)
+    if notification_insert_index < 0:
+        raise SystemExit("Could not locate notification insert for delivery queue.")
+    check_index = source.find("if(error)throw error;", notification_insert_index)
+    if check_index < 0:
+        raise SystemExit("Could not locate notification insert error check.")
+    queue_block = """if(error)throw error;
       let queuedWhatsApp=0;
       if(form.notification_channel==='whatsapp'||form.notification_channel==='both'){
         const deliveries=notifications.map((notification:any)=>{
@@ -213,7 +218,8 @@ new_notification_insert = """const {error}=await supabase.from('notifications').
         const {error:deliveryError}=await supabase.from('notification_deliveries').insert(deliveries);
         if(deliveryError)throw deliveryError;
       }"""
-replace_once(old_notification_insert,new_notification_insert,"notification delivery queue","notification_deliveries').insert(deliveries)")
+    source = source[:check_index] + queue_block + source[check_index + len("if(error)throw error;"):]
+
 
 old_notification_message = "setMsg(" + chr(96) + "تم نشر التنبيه إلى " + chr(36) + "{notifications.length} حساباً." + chr(96) + ");"
 new_notification_message = "setMsg('تم نشر التنبيه إلى '+notifications.length+' حساباً.'+(form.notification_channel==='in_app'?'':queuedWhatsApp?' وأضيفت '+queuedWhatsApp+' رسالة واتساب إلى قائمة الانتظار؛ لم تُرسل بعد.':' ولم توجد أرقام مؤهلة وموافقات واتساب للإرسال.'));"
