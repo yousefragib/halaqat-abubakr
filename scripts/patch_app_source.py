@@ -21,7 +21,8 @@ elif "payload?.error||payload?.message" not in source:
 old_activity = """ const activity=['attendance','memorization','evaluations'].includes(tab);
  const add=async(e:FormEvent)=>{"""
 new_activity = """ const activity=['attendance','memorization','evaluations'].includes(tab);
- const canEdit=canManage||(activity&&profile.role==='teacher');
+ const teacherScope=profile.role==='teacher'&&['students','circles','attendance','memorization','evaluations'].includes(tab);
+ const canEdit=canManage||teacherScope;
  const add=async(e:FormEvent)=>{"""
 if old_activity in source:
     source = source.replace(old_activity, new_activity, 1)
@@ -48,6 +49,43 @@ if old_map in source:
     source = source.replace(old_map, new_map, 1)
 elif new_map not in source:
     raise SystemExit("Could not locate recipient mapping; refusing a partial patch.")
+
+
+# Teacher data scope: circles, students, and records are limited by database RLS.
+def patch(old, new, label):
+    global source
+    if old in source:
+        source = source.replace(old, new, 1)
+    elif new not in source:
+        raise SystemExit("Could not locate " + label + "; refusing a partial patch.")
+
+patch("if(['attendance','memorization','evaluations'].includes(tab)){",
+      "if(['students','attendance','memorization','evaluations'].includes(tab)){",
+      "related circle loading")
+patch("if(tab==='circles')payload={name:form.name.trim(),description:form.description||null,location:form.location||null,capacity:form.capacity?Number(form.capacity):null};",
+      "if(tab==='circles')payload={name:form.name.trim(),description:form.description||null,location:form.location||null,capacity:form.capacity?Number(form.capacity):null,...(profile.role==='teacher'?{teacher_id:profile.id}:{})};",
+      "teacher-owned circle insert")
+patch("const canQueueOffline=['students','circles','attendance','memorization_records','evaluations'].includes(config.table);",
+      "const canQueueOffline=['students','circles','attendance','memorization_records','evaluations'].includes(config.table)&&!(tab==='students'&&profile.role==='teacher');",
+      "teacher student online enrollment")
+patch("""const {error}=await supabase.from(config.table).insert(payload);
+         if(error){""",
+      """const {error}=await supabase.from(config.table).insert(payload);
+         if(!error&&tab==='students'&&profile.role==='teacher'){
+           if(!form.circle_id)throw new Error('اختر الحلقة التي سيلتحق بها الطالب.');
+           const {error:enrollmentError}=await supabase.from('circle_enrollments').insert({id:crypto.randomUUID(),circle_id:form.circle_id,student_id:payload.id,started_on:new Date().toISOString().slice(0,10),status:'active'});
+           if(enrollmentError)throw enrollmentError;
+         }
+         if(error){""",
+      "student enrollment")
+patch("""{config.add&&(canManage||(activity&&canRecord))&&<button className="primary add-btn\"""",
+      """{config.add&&(canManage||teacherScope)&&<button className="primary add-btn\"""",
+      "teacher add controls")
+patch(""" {tab==='students'&&<><label>اسم الطالب<input required value={form.full_name} onChange={e=>update('full_name',e.target.value)}/></label><label>رقم الهاتف<input value={form.phone} onChange={e=>update('phone',e.target.value)}/></label><label>العنوان<input value={form.address} onChange={e=>update('address',e.target.value)}/></label></>}""",
+      """ {tab==='students'&&<><label>اسم الطالب<input required value={form.full_name} onChange={e=>update('full_name',e.target.value)}/></label><label>رقم الهاتف<input value={form.phone} onChange={e=>update('phone',e.target.value)}/></label><label>العنوان<input value={form.address} onChange={e=>update('address',e.target.value)}/></label>{profile.role==='teacher'&&!editingId&&<label>الحلقة<select required value={form.circle_id} onChange={e=>update('circle_id',e.target.value)}><option value="">اختر حلقتك</option>{circles.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}</>}""",
+      "teacher student circle selector")
+assert "const teacherScope=profile.role==='teacher'&&['students','circles','attendance','memorization','evaluations'].includes(tab);" in source
+assert "circle_enrollments').insert" in source
 
 target.write_text(source, encoding="utf-8")
 
