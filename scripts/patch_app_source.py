@@ -108,9 +108,9 @@ replace_once("columns:[['name','اسم الحلقة'],['location','الموقع'
 
 # A new memorization entry may also create a distinct revision entry for the same session.
 replace_once("notification_audience:'all',attendance_status:",
-             "notification_audience:'all',also_revision:false,attendance_status:",
+             "notification_audience:'all',also_revision:'false',attendance_status:",
              "same-session memorization form default","notification_audience:'all',also_revision:false")
-revision_snippet = "    const additionalRevision=tab==='memorization'&&!editingId&&form.record_type==='new'&&form.also_revision?{...payload,id:crypto.randomUUID(),client_record_id:crypto.randomUUID(),record_type:'revision'}:null;"
+revision_snippet = "    const additionalRevision=tab==='memorization'&&!editingId&&form.record_type==='new'&&(form.also_revision===true||form.also_revision==='true')?{...payload,id:crypto.randomUUID(),client_record_id:crypto.randomUUID(),record_type:'revision'}:null;"
 client_id_marker = "payload.client_record_id=crypto.randomUUID();"
 if revision_snippet.strip() not in source:
     if client_id_marker not in source:
@@ -124,7 +124,7 @@ source = source.replace(
     "await enqueueWrite({ownerId:profile.id,table:config.table,payload});if(additionalRevision)await enqueueWrite({ownerId:profile.id,table:config.table,payload:additionalRevision});"
 )
 replace_once("</option></select></label><label>اسم السورة<input required value={form.surah_name}",
-             "</option></select></label>{form.record_type==='new'&&<label className=\"wide\"><input type=\"checkbox\" checked={!!form.also_revision} onChange={e=>update('also_revision',e.target.checked?'true':'false')}/> تسجيل مراجعة أيضاً في الجلسة نفسها</label>}<label>اسم السورة<input required value={form.surah_name}",
+             "</option></select></label>{form.record_type==='new'&&<label className=\"wide\"><input type=\"checkbox\" checked={form.also_revision===true||form.also_revision==='true'} onChange={e=>update('also_revision',e.target.checked?'true':'false')}/> تسجيل مراجعة أيضاً في الجلسة نفسها</label>}<label>اسم السورة<input required value={form.surah_name}",
              "same-session memorization checkbox","form.also_revision")
 
 # Keep manager circle assignment UI and deduplicate an earlier duplicated React state declaration.
