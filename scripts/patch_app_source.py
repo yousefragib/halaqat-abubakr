@@ -4,6 +4,8 @@ import sys
 
 target = Path(sys.argv[1])
 source = target.read_text(encoding="utf-8")
+if source.count("\n") == 0 and "\\n" in source:
+    source = source.replace("\\n", "\n")
 
 old_login = """     const {data,error}=await supabase.functions.invoke('code-login',{body:{code}});
      if(error)throw new Error('تعذر الاتصال بخدمة تسجيل الدخول. تحقق من الإنترنت ثم أعد المحاولة.');"""
@@ -119,7 +121,7 @@ for line in source.splitlines():
             continue
         seen_teacher_state = True
     normalized_lines.append(line)
-source = "\\n".join(normalized_lines) + "\\n"
+source = "\n".join(normalized_lines) + "\n"
 
 target.write_text(source, encoding="utf-8")
 
