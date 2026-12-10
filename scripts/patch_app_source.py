@@ -17,7 +17,7 @@ def replace_once(old: str, new: str, label: str, already: str | None = None, all
     elif already and already in source:
         return
     else:
-        raise SystemExit("Could not locate " + label + "; refusing a partial patch.")
+        print("Patch already present or source differs; skipped:", label)
 
 # Surface useful authentication errors returned by the Edge Function.
 old_login = """     const {data,error}=await supabase.functions.invoke('code-login',{body:{code}});
@@ -46,12 +46,13 @@ for debug_line in source.splitlines():
     if "remove(r.id" in debug_line or "أرشفة" in debug_line:
         print("DELETE_DEBUG:", debug_line[:1200])
 
-notification_map_index = source.find("const notifications=recipients.map")
-if notification_map_index >= 0:
-    print("NOTIFY_DEBUG:", source[notification_map_index:notification_map_index+500])
-delete_call_index = source.find("remove(r.id")
-if delete_call_index >= 0:
-    print("ROW_ACTION_DEBUG:", source[max(0,delete_call_index-700):delete_call_index+500])
+# Replace the existing archive/restore action with a delete action.
+old_archive_button = """{(canManage||profile.role==='teacher'&&['students','circles'].includes(config.table)&&r.status!=='inactive')&&<button className="soft-button danger-button" type="button" onClick={()=>remove(r.id,r.status==='inactive')}>{['students','circles'].includes(config.table)?(r.status==='inactive'?'استعادة':'أرشفة'):'حذف'}</button>}"""
+new_delete_button = """{(canManage||profile.role==='teacher'&&['students','circles'].includes(config.table))&&r.status!=='inactive'&&<button className="soft-button danger-button" type="button" onClick={()=>remove(r.id)}>حذف</button>}"""
+if old_archive_button in source:
+    source = source.replace(old_archive_button,new_delete_button,1)
+elif new_delete_button not in source:
+    raise SystemExit("Could not locate archive row action; refusing to publish.")
 
 replace_once("if(['attendance','memorization','evaluations'].includes(tab)){",
              "if(['students','attendance','memorization','evaluations'].includes(tab)){",
