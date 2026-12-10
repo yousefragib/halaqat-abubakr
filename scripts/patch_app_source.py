@@ -93,7 +93,8 @@ vite_env = target.parent / "vite-env.d.ts"
 vite_env.write_text('/// <reference types="vite/client" />\n', encoding="utf-8")
 
 updated = target.read_text(encoding="utf-8")
-assert "const canEdit=canManage||(activity&&profile.role==='teacher');" in updated
+assert "const teacherScope=profile.role==='teacher'&&['students','circles','attendance','memorization','evaluations'].includes(tab);" in updated
+assert "circle_enrollments').insert" in updated
 assert "const notifications=recipients.map((r: {id: string})=>" in updated
 assert "payload?.error||payload?.message" in updated
 assert vite_env.exists()
