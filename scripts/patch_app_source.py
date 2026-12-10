@@ -45,7 +45,7 @@ replace_once("{canManage&&tab!=='notifications'&&<th>إجراءات</th>}",
              "action column","{canEdit&&tab!=='notifications'&&<th>إجراءات</th>}")
 
 old_delete_action = "{canManage&&<button className=\"soft-button danger-button\" type=\"button\" onClick={()=>remove(r.id)}>حذف</button>}"
-new_delete_action = "{(canManage||profile.role==='teacher'&&['students','circles'].includes(config.table)&&r.status!=='inactive')&&<button className=\"soft-button danger-button\" type=\"button\" onClick={()=>remove(r.id,r.status==='inactive')}>{['students','circles'].includes(config.table)?(r.status==='inactive'?'استعادة':'أرشفة'):'حذف'}</button>}"
+new_delete_action = "{(canManage||profile.role==='teacher'&&['students','circles'].includes(config.table))&&r.status!=='inactive'&&<button className=\"soft-button danger-button\" type=\"button\" onClick={()=>remove(r.id)}>حذف</button>}"
 replace_once(old_delete_action,new_delete_action,"archive action button",new_delete_action)
 
 old_map = "const notifications=recipients.map(r=>({recipient_id:r.id,title,body,category:'general'}));"
@@ -83,19 +83,18 @@ old_student_form = """ {tab==='students'&&<><label>اسم الطالب<input req
 new_student_form = """ {tab==='students'&&<><label>اسم الطالب<input required value={form.full_name} onChange={e=>update('full_name',e.target.value)}/></label><label>رقم الهاتف<input value={form.phone} onChange={e=>update('phone',e.target.value)}/></label><label>العنوان<input value={form.address} onChange={e=>update('address',e.target.value)}/></label>{profile.role==='teacher'&&!editingId&&<label>الحلقة<select required value={form.circle_id} onChange={e=>update('circle_id',e.target.value)}><option value="">اختر حلقتك</option>{circles.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}</>}"""
 replace_once(old_student_form,new_student_form,"teacher student circle selector","profile.role==='teacher'&&!editingId&&<label>الحلقة")
 
-# Soft archive for students/circles preserves attendance and memorization history.
-archive_block = """const remove=async(id:string,archived=false)=>{
-    const archivable=['students','circles'].includes(config.table);
-    const allowed=canManage||(profile.role==='teacher'&&archivable&&!archived);
-    if(!allowed||!confirm(archivable?(archived?'هل تريد استعادة هذا السجل؟':'هل تريد أرشفة هذا السجل مع الاحتفاظ بسجلاته؟'):'هل تريد حذف هذا السجل نهائياً؟'))return;
-    const {error}=archivable
-      ?await supabase.from(config.table).update({status:archived?'active':'inactive'}).eq('id',id)
+# Delete students/circles from active lists while preserving linked history.
+delete_block = """const remove=async(id:string)=>{
+    const scopedDelete=['students','circles'].includes(config.table);
+    const allowed=canManage||(profile.role==='teacher'&&scopedDelete);
+    if(!allowed||!confirm(scopedDelete?'هل تريد حذف هذا السجل من القائمة؟ ستبقى سجلاته التاريخية محفوظة.':'هل تريد حذف هذا السجل نهائياً؟'))return;
+    const {error}=scopedDelete
+      ?await supabase.from(config.table).update({status:'inactive'}).eq('id',id)
       :await supabase.from(config.table).delete().eq('id',id);
-    if(error)setMsg('تعذر تنفيذ العملية: '+error.message);
-    else if(archivable){setMsg(archived?'تمت استعادة السجل.':'تمت أرشفة السجل مع الاحتفاظ بسجلاته.');setRows(r=>r.map(x=>x.id===id?{...x,status:archived?'active':'inactive'}:x))}
-    else{setMsg('تم حذف السجل.');setRows(r=>r.filter(x=>x.id!==id))}
+    if(error)setMsg('تعذر تنفيذ الحذف: '+error.message);
+    else{setMsg('تم حذف السجل من القائمة مع الاحتفاظ بسجلاته التاريخية.');setRows(r=>r.filter(x=>x.id!==id))}
   };"""
-remove_re = r"const remove=async\(id:string\)=>\{[\s\S]*?\n\s*\};"
+remove_re = r"const remove=async\(id:string(?:,archived=false)?\)=>\{[\s\S]*?\n\s*\};"
 m = re.search(remove_re,source)
 if m:
     source = source[:m.start()] + archive_block + source[m.end():]
@@ -266,10 +265,10 @@ vite_env.write_text('/// <reference types="vite/client" />\n',encoding="utf-8")
 updated = target.read_text(encoding="utf-8")
 assert "const teacherScope=profile.role==='teacher'&&['students','circles','attendance','memorization','evaluations'].includes(tab);" in updated
 assert "circle_enrollments').insert" in updated
-assert "const remove=async(id:string,archived=false)=>{" in updated
+assert "const remove=async(id:string)=>{" in updated
 assert "const additionalRevision=" in updated
 assert "insert(additionalRevision?[payload,additionalRevision]:payload)" in updated
-assert "status:archived?'active':'inactive'" in updated
+assert "status:'inactive'" in updated
 assert "payload?.error||payload?.message" in updated
 assert vite_env.exists()
-print("Verified: teacher-scoped editing, soft archive/restore, dual memorization, and login diagnostics.")
+print("Verified: teacher-scoped delete from active list with history preservation, dual memorization, and login diagnostics.")
