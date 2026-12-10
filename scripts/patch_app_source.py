@@ -40,7 +40,7 @@ elif new_header not in source:
     raise SystemExit("Could not locate the action header; refusing a partial patch.")
 
 old_actions = """{canManage&&tab!=='notifications'&&<td>{r._pending?<span className="pill pending">محلي</span>:<div className="row-actions"><button className="soft-button" type="button" onClick={()=>{setEditingId(r.id);setForm((f:any)=>({...f,...r,full_name:r.full_name||'',phone:r.phone||'',address:r.address||'',name:r.name||'',description:r.description||'',location:r.location||'',capacity:r.capacity??'',attendance_status:r.status||'present',note:r.note||'',notification_title:r.title||'',notification_body:r.body||''}));setShowAdd(true);window.scrollTo({top:0,behavior:'smooth'});}}>تعديل</button><button className="soft-button danger-button" type="button" onClick={()=>remove(r.id)}>حذف</button></div>}</td>}"""
-new_actions = """{canEdit&&tab!=='notifications'&&<td>{r._pending?<span className="pill pending">محلي</span>:<div className="row-actions"><button className="soft-button" type="button" onClick={()=>{setEditingId(r.id);setForm((f:any)=>({...f,...r,full_name:r.full_name||'',phone:r.phone||'',address:r.address||'',name:r.name||'',description:r.description||'',location:r.location||'',capacity:r.capacity??'',attendance_status:r.status||'present',note:r.note||'',notification_title:r.title||'',notification_body:r.body||''}));setShowAdd(true);window.scrollTo({top:0,behavior:'smooth'});}}>تعديل</button>{canManage&&<button className="soft-button danger-button" type="button" onClick={()=>remove(r.id)}>حذف</button>}</div>}</td>}"""
+new_actions = """{canEdit&&tab!=='notifications'&&<td>{r._pending?<span className="pill pending">محلي</span>:<div className="row-actions"><button className="soft-button" type="button" onClick={()=>{setEditingId(r.id);setForm((f:any)=>({...f,...r,full_name:r.full_name||'',phone:r.phone||'',address:r.address||'',name:r.name||'',description:r.description||'',location:r.location||'',capacity:r.capacity??'',attendance_status:r.status||'present',note:r.note||'',notification_title:r.title||'',notification_body:r.body||''}));setShowAdd(true);window.scrollTo({top:0,behavior:'smooth'});}}>تعديل</button>{(canManage||profile.role==='teacher'&&['students','circles'].includes(config.table)&&r.status!=='inactive')&&<button className="soft-button danger-button" type="button" onClick={()=>remove(r.id,r.status==='inactive')}>{['students','circles'].includes(config.table)?(r.status==='inactive'?'استعادة':'أرشفة'):'حذف'}</button>}</div>}</td>}"""
 if old_actions in source:
     source = source.replace(old_actions, new_actions, 1)
 elif new_actions not in source:
@@ -95,6 +95,44 @@ patch(""" {tab==='students'&&<><label>اسم الطالب<input required value={
 assert "const teacherScope=profile.role==='teacher'&&['students','circles','attendance','memorization','evaluations'].includes(tab);" in source
 assert "circle_enrollments').insert" in source
 
+patch("""const remove=async(id:string)=>{
+    if(!canManage||!confirm('هل تريد حذف هذا السجل نهائياً؟'))return;
+    const {error}=await supabase.from(config.table).delete().eq('id',id);
+    if(error)setMsg('تعذر الحذف: '+error.message);else{setMsg('تم حذف السجل.');setRows(r=>r.filter(x=>x.id!==id))}
+  };""",
+      """const remove=async(id:string,archived=false)=>{
+    const archivable=['students','circles'].includes(config.table);
+    const allowed=canManage||(profile.role==='teacher'&&archivable&&!archived);
+    if(!allowed||!confirm(archivable?(archived?'هل تريد استعادة هذا السجل؟':'هل تريد أرشفة هذا السجل مع الاحتفاظ بسجلاته؟'):'هل تريد حذف هذا السجل نهائياً؟'))return;
+    const {error}=archivable
+      ?await supabase.from(config.table).update({status:archived?'active':'inactive'}).eq('id',id)
+      :await supabase.from(config.table).delete().eq('id',id);
+    if(error)setMsg('تعذر تنفيذ العملية: '+error.message);
+    else if(archivable){setMsg(archived?'تمت استعادة السجل.':'تمت أرشفة السجل مع الاحتفاظ بسجلاته.');setRows(r=>r.map(x=>x.id===id?{...x,status:archived?'active':'inactive'}:x))}
+    else{setMsg('تم حذف السجل.');setRows(r=>r.filter(x=>x.id!==id))}
+  };""",
+      "safe archive and restore")
+patch("if(!editingId)payload.id=crypto.randomUUID();\n    if(activity&&!editingId)payload.client_record_id=crypto.randomUUID();",
+      "if(!editingId)payload.id=crypto.randomUUID();\n    if(activity&&!editingId)payload.client_record_id=crypto.randomUUID();\n    const additionalRevision=tab==='memorization'&&!editingId&&form.record_type==='new'&&form.also_revision?{...payload,id:crypto.randomUUID(),client_record_id:crypto.randomUUID(),record_type:'revision'}:null;",
+      "same-session revision payload")
+patch("const {error}=await supabase.from(config.table).insert(payload);",
+      "const {error}=await supabase.from(config.table).insert(additionalRevision?[payload,additionalRevision]:payload);",
+      "atomic same-session memorization insert")
+patch("columns:[['name','اسم الحلقة'],['location','الموقع'],['capacity','السعة']]",
+      "columns:[['name','اسم الحلقة'],['location','الموقع'],['capacity','السعة'],['status','الحالة']]",
+      "circle archive status column")
+source = source.replace(
+    "await enqueueWrite({ownerId:profile.id,table:config.table,payload});",
+    "await enqueueWrite({ownerId:profile.id,table:config.table,payload});if(additionalRevision)await enqueueWrite({ownerId:profile.id,table:config.table,payload:additionalRevision});"
+)
+patch("notification_audience:'all',attendance_status:",
+      "notification_audience:'all',notification_priority:'normal',notification_channel:'in_app',also_revision:false,attendance_status:",
+      "notification and same-session defaults")
+patch("</option></select></label><label>اسم السورة<input required value={form.surah_name}",
+      "</option></select></label>{form.record_type==='new'&&<label className=\"wide\"><input type=\"checkbox\" checked={!!form.also_revision} onChange={e=>update('also_revision',e.target.checked)}/> تسجيل مراجعة أيضاً في الجلسة نفسها</label>}<label>اسم السورة<input required value={form.surah_name}",
+      "same-session memorization checkbox")
+
+
 
 # Let managers assign an existing/new circle to a teacher; the database still enforces teacher ownership.
 patch(" const [circles,setCircles]=useState<any[]>([]);",
@@ -123,13 +161,6 @@ for line in source.splitlines():
     normalized_lines.append(line)
 source = "\n".join(normalized_lines) + "\n"
 
-print("=== APP DATA HANDLER ===")
-for idx, line in enumerate(source.splitlines()[128:185], 129):
-    print(f"{idx}: {line}")
-print("=== APP FORM ===")
-for idx, line in enumerate(source.splitlines()[188:205], 189):
-    print(f"{idx}: {line}")
-
 target.write_text(source, encoding="utf-8")
 
 vite_env = target.parent / "vite-env.d.ts"
@@ -138,6 +169,8 @@ vite_env.write_text('/// <reference types="vite/client" />\n', encoding="utf-8")
 updated = target.read_text(encoding="utf-8")
 assert "const teacherScope=profile.role==='teacher'&&['students','circles','attendance','memorization','evaluations'].includes(tab);" in updated
 assert "circle_enrollments').insert" in updated
+assert 'const additionalRevision=' in updated
+assert "status:archived?'active':'inactive'" in updated
 assert "const notifications=recipients.map((r: {id: string})=>" in updated
 assert "payload?.error||payload?.message" in updated
 assert vite_env.exists()
