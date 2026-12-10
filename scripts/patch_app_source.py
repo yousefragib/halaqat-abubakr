@@ -39,12 +39,12 @@ if old_header in source:
 elif new_header not in source:
     raise SystemExit("Could not locate the action header; refusing a partial patch.")
 
-old_actions = """{canManage&&tab!=='notifications'&&<td>{r._pending?<span className="pill pending">محلي</span>:<div className="row-actions"><button className="soft-button" type="button" onClick={()=>{setEditingId(r.id);setForm((f:any)=>({...f,...r,full_name:r.full_name||'',phone:r.phone||'',address:r.address||'',name:r.name||'',description:r.description||'',location:r.location||'',capacity:r.capacity??'',attendance_status:r.status||'present',note:r.note||'',notification_title:r.title||'',notification_body:r.body||''}));setShowAdd(true);window.scrollTo({top:0,behavior:'smooth'});}}>تعديل</button><button className="soft-button danger-button" type="button" onClick={()=>remove(r.id)}>حذف</button></div>}</td>}"""
-new_actions = """{canEdit&&tab!=='notifications'&&<td>{r._pending?<span className="pill pending">محلي</span>:<div className="row-actions"><button className="soft-button" type="button" onClick={()=>{setEditingId(r.id);setForm((f:any)=>({...f,...r,full_name:r.full_name||'',phone:r.phone||'',address:r.address||'',name:r.name||'',description:r.description||'',location:r.location||'',capacity:r.capacity??'',attendance_status:r.status||'present',note:r.note||'',notification_title:r.title||'',notification_body:r.body||''}));setShowAdd(true);window.scrollTo({top:0,behavior:'smooth'});}}>تعديل</button>{(canManage||profile.role==='teacher'&&['students','circles'].includes(config.table)&&r.status!=='inactive')&&<button className="soft-button danger-button" type="button" onClick={()=>remove(r.id,r.status==='inactive')}>{['students','circles'].includes(config.table)?(r.status==='inactive'?'استعادة':'أرشفة'):'حذف'}</button>}</div>}</td>}"""
-if old_actions in source:
-    source = source.replace(old_actions, new_actions, 1)
-elif new_actions not in source:
-    raise SystemExit("Could not locate the row actions; refusing a partial patch.")
+old_delete_action = "{canManage&&<button className=\"soft-button danger-button\" type=\"button\" onClick={()=>remove(r.id)}>حذف</button>}"
+new_delete_action = "{(canManage||profile.role==='teacher'&&['students','circles'].includes(config.table)&&r.status!=='inactive')&&<button className=\"soft-button danger-button\" type=\"button\" onClick={()=>remove(r.id,r.status==='inactive')}>{['students','circles'].includes(config.table)?(r.status==='inactive'?'استعادة':'أرشفة'):'حذف'}</button>}"
+if old_delete_action in source:
+    source = source.replace(old_delete_action, new_delete_action, 1)
+elif new_delete_action not in source:
+    raise SystemExit("Could not locate the delete action; refusing a partial patch.")
 
 old_map = "const notifications=recipients.map(r=>({recipient_id:r.id,title,body,category:'general'}));"
 new_map = "const notifications=recipients.map((r: {id: string})=>({recipient_id:r.id,title,body,category:'general'}));"
