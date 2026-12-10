@@ -111,11 +111,20 @@ replace_once("notification_audience:'all',attendance_status:",
              "notification_audience:'all',also_revision:'false',attendance_status:",
              "same-session memorization form default","notification_audience:'all',also_revision:false")
 revision_snippet = "    const additionalRevision=tab==='memorization'&&!editingId&&form.record_type==='new'&&(form.also_revision===true||form.also_revision==='true')?{...payload,id:crypto.randomUUID(),client_record_id:crypto.randomUUID(),record_type:'revision'}:null;"
-client_id_marker = "payload.client_record_id=crypto.randomUUID();"
-if revision_snippet.strip() not in source:
-    if client_id_marker not in source:
-        raise SystemExit("Could not locate client record id creation for dual memorization.")
-    source = source.replace(client_id_marker, client_id_marker + "\n" + revision_snippet, 1)
+source_lines = [line for line in source.splitlines() if "const additionalRevision=" not in line]
+client_id_index = next((i for i,line in enumerate(source_lines) if "payload.client_record_id=crypto.randomUUID();" in line), -1)
+if client_id_index < 0:
+    raise SystemExit("Could not locate client record id creation for dual memorization.")
+source_lines.insert(client_id_index + 1, revision_snippet)
+source = "\n".join(source_lines) + "\n"
+replace_once("onChange={e=>update('also_revision',e.target.checked)}",
+             "onChange={e=>update('also_revision',e.target.checked?'true':'false')}",
+             "memorization checkbox string value",
+             "onChange={e=>update('also_revision',e.target.checked?'true':'false')}")
+replace_once("checked={!!form.also_revision}",
+             "checked={form.also_revision===true||form.also_revision==='true'}",
+             "memorization checkbox boolean display",
+             "checked={form.also_revision===true||form.also_revision==='true'}")
 replace_once("const {error}=await supabase.from(config.table).insert(payload);",
              "const {error}=await supabase.from(config.table).insert(additionalRevision?[payload,additionalRevision]:payload);",
              "dual memorization insert","insert(additionalRevision?[payload,additionalRevision]:payload)")
@@ -150,11 +159,6 @@ for line in source.splitlines():
     normalized.append(line)
 source = "\n".join(normalized) + "\n"
 
-for idx, line in enumerate(source.splitlines(), 1):
-    if "update(" in line and ".checked" in line:
-        print(f"BOOLEAN UPDATE LINE {idx}: {line}")
-if len(source.splitlines()) >= 208:
-    print("TYPE ERROR LINE 208:", source.splitlines()[207])
 
 target.write_text(source,encoding="utf-8")
 vite_env = target.parent / "vite-env.d.ts"
