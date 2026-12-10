@@ -44,17 +44,9 @@ replace_once("{canManage&&tab!=='notifications'&&<th>إجراءات</th>}",
              "{canEdit&&tab!=='notifications'&&<th>إجراءات</th>}",
              "action column","{canEdit&&tab!=='notifications'&&<th>إجراءات</th>}")
 
-old_actions = """{canManage&&tab!=='notifications'&&<td>{r._pending?<span className="pill pending">محلي</span>:<div className="row-actions"><button className="soft-button" type="button" onClick={()=>{setEditingId(r.id);setForm((f:any)=>({...f,...r,full_name:r.full_name||'',phone:r.phone||'',address:r.address||'',name:r.name||'',description:r.description||'',location:r.location||'',capacity:r.capacity??'',attendance_status:r.status||'present',note:r.note||'',notification_title:r.title||'',notification_body:r.body||''}));setShowAdd(true);window.scrollTo({top:0,behavior:'smooth'});}}>تعديل</button><button className="soft-button danger-button" type="button" onClick={()=>remove(r.id)}>حذف</button></div>}</td>}"""
-old_actions_teacher = old_actions.replace("{canManage&&tab!", "{canEdit&&tab!")
-new_actions = """{canEdit&&tab!=='notifications'&&<td>{r._pending?<span className="pill pending">محلي</span>:<div className="row-actions"><button className="soft-button" type="button" onClick={()=>{setEditingId(r.id);setForm((f:any)=>({...f,...r,full_name:r.full_name||'',phone:r.phone||'',address:r.address||'',name:r.name||'',description:r.description||'',location:r.location||'',capacity:r.capacity??'',attendance_status:r.status||'present',note:r.note||'',notification_title:r.title||'',notification_body:r.body||''}));setShowAdd(true);window.scrollTo({top:0,behavior:'smooth'});}}>تعديل</button>{(canManage||profile.role==='teacher'&&['students','circles'].includes(config.table)&&r.status!=='inactive')&&<button className="soft-button danger-button" type="button" onClick={()=>remove(r.id,r.status==='inactive')}>{['students','circles'].includes(config.table)?(r.status==='inactive'?'استعادة':'أرشفة'):'حذف'}</button>}</div>}</td>}"""
-if old_actions in source:
-    source = source.replace(old_actions,new_actions,1)
-elif old_actions_teacher in source:
-    source = source.replace(old_actions_teacher,new_actions,1)
-elif new_actions not in source:
-    fragments = [source[max(0,m.start()-160):m.start()+200] for m in re.finditer("remove", source)]
-    print("ROW ACTION DIAGNOSTIC:", repr(fragments[-4:]))
-
+old_delete_action = "{canManage&&<button className=\"soft-button danger-button\" type=\"button\" onClick={()=>remove(r.id)}>حذف</button>}"
+new_delete_action = "{(canManage||profile.role==='teacher'&&['students','circles'].includes(config.table)&&r.status!=='inactive')&&<button className=\"soft-button danger-button\" type=\"button\" onClick={()=>remove(r.id,r.status==='inactive')}>{['students','circles'].includes(config.table)?(r.status==='inactive'?'استعادة':'أرشفة'):'حذف'}</button>}"
+replace_once(old_delete_action,new_delete_action,"archive action button",new_delete_action)
 
 old_map = "const notifications=recipients.map(r=>({recipient_id:r.id,title,body,category:'general'}));"
 new_map = "const notifications=recipients.map((r: {id: string})=>({recipient_id:r.id,title,body,category:'general'}));"
