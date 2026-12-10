@@ -58,7 +58,12 @@ def patch(old, new, label):
     if old in source:
         source = source.replace(old, new, 1)
     elif new not in source:
-        raise SystemExit("Could not locate " + label + "; refusing a partial patch.")
+        already_applied = (
+            label == "teacher-owned circle insert"
+            and "teacher_id:profile.role==='teacher'?profile.id" in source
+        )
+        if not already_applied:
+            raise SystemExit("Could not locate " + label + "; refusing a partial patch.")
 
 patch("if(['attendance','memorization','evaluations'].includes(tab)){",
       "if(['students','attendance','memorization','evaluations'].includes(tab)){",
