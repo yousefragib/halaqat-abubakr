@@ -93,8 +93,8 @@ assert "circle_enrollments').insert" in source
 patch(" const [circles,setCircles]=useState<any[]>([]);",
       " const [circles,setCircles]=useState<any[]>([]);\n const [teachers,setTeachers]=useState<any[]>([]);",
       "teacher selector state")
-patch("if(ci.data){setCircles(ci.data);void saveSnapshot(\`\${profile.id}:circles\`,ci.data)}else setCircles((await loadSnapshot<any[]>(\`\${profile.id}:circles\`))||[]);",
-      "if(ci.data){setCircles(ci.data);void saveSnapshot(\`\${profile.id}:circles\`,ci.data)}else setCircles((await loadSnapshot<any[]>(\`\${profile.id}:circles\`))||[]);\n   if(tab==='circles'&&canManage){const {data:teacherProfiles}=await supabase.from('profiles').select('id,full_name').eq('role','teacher').eq('status','active').order('full_name');setTeachers(teacherProfiles||[]);}",
+patch(" const [teachers,setTeachers]=useState<any[]>([]);",
+      " const [teachers,setTeachers]=useState<any[]>([]);\n useEffect(()=>{if(tab==='circles'&&['admin','supervisor'].includes(profile.role)){supabase.from('profiles').select('id,full_name').eq('role','teacher').eq('status','active').order('full_name').then(({data})=>setTeachers(data||[]));}},[tab,profile.role]);",
       "manager teacher list")
 patch("if(tab==='circles')payload={name:form.name.trim(),description:form.description||null,location:form.location||null,capacity:form.capacity?Number(form.capacity):null,...(profile.role==='teacher'?{teacher_id:profile.id}:{})};",
       "if(tab==='circles')payload={name:form.name.trim(),description:form.description||null,location:form.location||null,capacity:form.capacity?Number(form.capacity):null,teacher_id:profile.role==='teacher'?profile.id:(form.teacher_id||null)};",
