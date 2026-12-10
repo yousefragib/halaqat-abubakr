@@ -40,9 +40,7 @@ new_activity = """ const activity=['attendance','memorization','evaluations'].in
  const add=async(e:FormEvent)=>{"""
 replace_once(old_activity,new_activity,"teacher edit permission","const teacherScope=profile.role==='teacher'&&['students','circles','attendance','memorization','evaluations'].includes(tab);")
 
-replace_once("{canManage&&tab!=='notifications'&&<th>إجراءات</th>}",
-             "{canEdit&&tab!=='notifications'&&<th>إجراءات</th>}",
-             "action column","{canEdit&&tab!=='notifications'&&<th>إجراءات</th>}")
+# Preserve the existing action-column visibility logic; row-level delete permission is patched below.
 
 old_delete_action = "{canManage&&<button className=\"soft-button danger-button\" type=\"button\" onClick={()=>remove(r.id)}>حذف</button>}"
 new_delete_action = "{(canManage||profile.role==='teacher'&&['students','circles'].includes(config.table))&&r.status!=='inactive'&&<button className=\"soft-button danger-button\" type=\"button\" onClick={()=>remove(r.id)}>حذف</button>}"
