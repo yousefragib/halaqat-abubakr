@@ -109,6 +109,18 @@ patch("{tab==='circles'&&<><label>اسم الحلقة<input required value={form
       "manager circle teacher selector")
 assert "const [teachers,setTeachers]=useState<any[]>([]);" in source
 
+# The teacher selector state may have been injected by an earlier revision.
+teacher_state = " const [teachers,setTeachers]=useState<any[]>([]);"
+seen_teacher_state = False
+normalized_lines = []
+for line in source.splitlines():
+    if line.strip() == teacher_state.strip():
+        if seen_teacher_state:
+            continue
+        seen_teacher_state = True
+    normalized_lines.append(line)
+source = "\\n".join(normalized_lines) + "\\n"
+
 target.write_text(source, encoding="utf-8")
 
 vite_env = target.parent / "vite-env.d.ts"
