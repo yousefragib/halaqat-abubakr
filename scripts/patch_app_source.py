@@ -46,9 +46,12 @@ for debug_line in source.splitlines():
     if "remove(r.id" in debug_line or "أرشفة" in debug_line:
         print("DELETE_DEBUG:", debug_line[:1200])
 
-for debug_line in source.splitlines():
-    if "recipients.map" in debug_line or "notification" in debug_line and "insert" in debug_line:
-        print("NOTIFY_DEBUG:", debug_line[:2500])
+notification_map_index = source.find("const notifications=recipients.map")
+if notification_map_index >= 0:
+    print("NOTIFY_DEBUG:", source[notification_map_index:notification_map_index+500])
+delete_call_index = source.find("remove(r.id")
+if delete_call_index >= 0:
+    print("ROW_ACTION_DEBUG:", source[max(0,delete_call_index-700):delete_call_index+500])
 
 replace_once("if(['attendance','memorization','evaluations'].includes(tab)){",
              "if(['students','attendance','memorization','evaluations'].includes(tab)){",
