@@ -2,12 +2,6 @@ name: Build Web Application
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "halaqat-system.zip"
-      - ".github/workflows/android-apk.yml"
-      - "scripts/patch_app_source.py"
 
 permissions:
   contents: write
