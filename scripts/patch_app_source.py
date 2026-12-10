@@ -88,6 +88,22 @@ patch(""" {tab==='students'&&<><label>اسم الطالب<input required value={
 assert "const teacherScope=profile.role==='teacher'&&['students','circles','attendance','memorization','evaluations'].includes(tab);" in source
 assert "circle_enrollments').insert" in source
 
+
+# Let managers assign an existing/new circle to a teacher; the database still enforces teacher ownership.
+patch(" const [circles,setCircles]=useState<any[]>([]);",
+      " const [circles,setCircles]=useState<any[]>([]);\n const [teachers,setTeachers]=useState<any[]>([]);",
+      "teacher selector state")
+patch("if(ci.data){setCircles(ci.data);void saveSnapshot(\`\${profile.id}:circles\`,ci.data)}else setCircles((await loadSnapshot<any[]>(\`\${profile.id}:circles\`))||[]);",
+      "if(ci.data){setCircles(ci.data);void saveSnapshot(\`\${profile.id}:circles\`,ci.data)}else setCircles((await loadSnapshot<any[]>(\`\${profile.id}:circles\`))||[]);\n   if(tab==='circles'&&canManage){const {data:teacherProfiles}=await supabase.from('profiles').select('id,full_name').eq('role','teacher').eq('status','active').order('full_name');setTeachers(teacherProfiles||[]);}",
+      "manager teacher list")
+patch("if(tab==='circles')payload={name:form.name.trim(),description:form.description||null,location:form.location||null,capacity:form.capacity?Number(form.capacity):null,...(profile.role==='teacher'?{teacher_id:profile.id}:{})};",
+      "if(tab==='circles')payload={name:form.name.trim(),description:form.description||null,location:form.location||null,capacity:form.capacity?Number(form.capacity):null,teacher_id:profile.role==='teacher'?profile.id:(form.teacher_id||null)};",
+      "manager circle assignment")
+patch("{tab==='circles'&&<><label>اسم الحلقة<input required value={form.name} onChange={e=>update('name',e.target.value)}/></label><label>الموقع<input value={form.location} onChange={e=>update('location',e.target.value)}/></label><label>السعة<input type=\"number\" min=\"1\" value={form.capacity} onChange={e=>update('capacity',e.target.value)}/></label><label className=\"wide\">الوصف<textarea value={form.description} onChange={e=>update('description',e.target.value)}/></label></>}",
+      "{tab==='circles'&&<><label>اسم الحلقة<input required value={form.name} onChange={e=>update('name',e.target.value)}/></label><label>الموقع<input value={form.location} onChange={e=>update('location',e.target.value)}/></label><label>السعة<input type=\"number\" min=\"1\" value={form.capacity} onChange={e=>update('capacity',e.target.value)}/></label>{canManage&&<label>المعلم المسؤول<select value={form.teacher_id||''} onChange={e=>update('teacher_id',e.target.value)}><option value=\"\">غير مسند</option>{teachers.map(t=><option key={t.id} value={t.id}>{t.full_name}</option>)}</select></label>}<label className=\"wide\">الوصف<textarea value={form.description} onChange={e=>update('description',e.target.value)}/></label></>}",
+      "manager circle teacher selector")
+assert "const [teachers,setTeachers]=useState<any[]>([]);" in source
+
 target.write_text(source, encoding="utf-8")
 
 vite_env = target.parent / "vite-env.d.ts"
