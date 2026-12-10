@@ -150,6 +150,12 @@ for line in source.splitlines():
     normalized.append(line)
 source = "\n".join(normalized) + "\n"
 
+for idx, line in enumerate(source.splitlines(), 1):
+    if "update(" in line and ".checked" in line:
+        print(f"BOOLEAN UPDATE LINE {idx}: {line}")
+if len(source.splitlines()) >= 208:
+    print("TYPE ERROR LINE 208:", source.splitlines()[207])
+
 target.write_text(source,encoding="utf-8")
 vite_env = target.parent / "vite-env.d.ts"
 vite_env.write_text('/// <reference types="vite/client" />\n',encoding="utf-8")
