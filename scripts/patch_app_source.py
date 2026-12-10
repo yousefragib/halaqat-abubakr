@@ -95,12 +95,7 @@ patch(""" {tab==='students'&&<><label>اسم الطالب<input required value={
 assert "const teacherScope=profile.role==='teacher'&&['students','circles','attendance','memorization','evaluations'].includes(tab);" in source
 assert "circle_enrollments').insert" in source
 
-patch("""const remove=async(id:string)=>{
-    if(!canManage||!confirm('هل تريد حذف هذا السجل نهائياً؟'))return;
-    const {error}=await supabase.from(config.table).delete().eq('id',id);
-    if(error)setMsg('تعذر الحذف: '+error.message);else{setMsg('تم حذف السجل.');setRows(r=>r.filter(x=>x.id!==id))}
-  };""",
-      """const remove=async(id:string,archived=false)=>{
+remove_block = """const remove=async(id:string,archived=false)=>{
     const archivable=['students','circles'].includes(config.table);
     const allowed=canManage||(profile.role==='teacher'&&archivable&&!archived);
     if(!allowed||!confirm(archivable?(archived?'هل تريد استعادة هذا السجل؟':'هل تريد أرشفة هذا السجل مع الاحتفاظ بسجلاته؟'):'هل تريد حذف هذا السجل نهائياً؟'))return;
@@ -110,71 +105,12 @@ patch("""const remove=async(id:string)=>{
     if(error)setMsg('تعذر تنفيذ العملية: '+error.message);
     else if(archivable){setMsg(archived?'تمت استعادة السجل.':'تمت أرشفة السجل مع الاحتفاظ بسجلاته.');setRows(r=>r.map(x=>x.id===id?{...x,status:archived?'active':'inactive'}:x))}
     else{setMsg('تم حذف السجل.');setRows(r=>r.filter(x=>x.id!==id))}
-  };""",
-      "safe archive and restore")
-patch("if(!editingId)payload.id=crypto.randomUUID();\n    if(activity&&!editingId)payload.client_record_id=crypto.randomUUID();",
-      "if(!editingId)payload.id=crypto.randomUUID();\n    if(activity&&!editingId)payload.client_record_id=crypto.randomUUID();\n    const additionalRevision=tab==='memorization'&&!editingId&&form.record_type==='new'&&form.also_revision?{...payload,id:crypto.randomUUID(),client_record_id:crypto.randomUUID(),record_type:'revision'}:null;",
-      "same-session revision payload")
-patch("const {error}=await supabase.from(config.table).insert(payload);",
-      "const {error}=await supabase.from(config.table).insert(additionalRevision?[payload,additionalRevision]:payload);",
-      "atomic same-session memorization insert")
-patch("columns:[['name','اسم الحلقة'],['location','الموقع'],['capacity','السعة']]",
-      "columns:[['name','اسم الحلقة'],['location','الموقع'],['capacity','السعة'],['status','الحالة']]",
-      "circle archive status column")
-if "if(additionalRevision)await enqueueWrite" not in source:
-    source = source.replace(
-        "await enqueueWrite({ownerId:profile.id,table:config.table,payload});",
-        "await enqueueWrite({ownerId:profile.id,table:config.table,payload});if(additionalRevision)await enqueueWrite({ownerId:profile.id,table:config.table,payload:additionalRevision});"
-    )
-patch("notification_audience:'all',attendance_status:",
-      "notification_audience:'all',notification_priority:'normal',notification_channel:'in_app',also_revision:false,attendance_status:",
-      "notification and same-session defaults")
-patch("</option></select></label><label>اسم السورة<input required value={form.surah_name}",
-      "</option></select></label>{form.record_type==='new'&&<label className=\"wide\"><input type=\"checkbox\" checked={!!form.also_revision} onChange={e=>update('also_revision',e.target.checked)}/> تسجيل مراجعة أيضاً في الجلسة نفسها</label>}<label>اسم السورة<input required value={form.surah_name}",
-      "same-session memorization checkbox")
-
-
-
-# Let managers assign an existing/new circle to a teacher; the database still enforces teacher ownership.
-patch(" const [circles,setCircles]=useState<any[]>([]);",
-      " const [circles,setCircles]=useState<any[]>([]);\n const [teachers,setTeachers]=useState<any[]>([]);",
-      "teacher selector state")
-patch(" const [teachers,setTeachers]=useState<any[]>([]);",
-      " const [teachers,setTeachers]=useState<any[]>([]);\n useEffect(()=>{if(tab==='circles'&&['admin','supervisor'].includes(profile.role)){supabase.from('profiles').select('id,full_name').eq('role','teacher').eq('status','active').order('full_name').then(({data})=>setTeachers(data||[]));}},[tab,profile.role]);",
-      "manager teacher list")
-patch("if(tab==='circles')payload={name:form.name.trim(),description:form.description||null,location:form.location||null,capacity:form.capacity?Number(form.capacity):null,...(profile.role==='teacher'?{teacher_id:profile.id}:{})};",
-      "if(tab==='circles')payload={name:form.name.trim(),description:form.description||null,location:form.location||null,capacity:form.capacity?Number(form.capacity):null,teacher_id:profile.role==='teacher'?profile.id:(form.teacher_id||null)};",
-      "manager circle assignment")
-patch("{tab==='circles'&&<><label>اسم الحلقة<input required value={form.name} onChange={e=>update('name',e.target.value)}/></label><label>الموقع<input value={form.location} onChange={e=>update('location',e.target.value)}/></label><label>السعة<input type=\"number\" min=\"1\" value={form.capacity} onChange={e=>update('capacity',e.target.value)}/></label><label className=\"wide\">الوصف<textarea value={form.description} onChange={e=>update('description',e.target.value)}/></label></>}",
-      "{tab==='circles'&&<><label>اسم الحلقة<input required value={form.name} onChange={e=>update('name',e.target.value)}/></label><label>الموقع<input value={form.location} onChange={e=>update('location',e.target.value)}/></label><label>السعة<input type=\"number\" min=\"1\" value={form.capacity} onChange={e=>update('capacity',e.target.value)}/></label>{canManage&&<label>المعلم المسؤول<select value={form.teacher_id||''} onChange={e=>update('teacher_id',e.target.value)}><option value=\"\">غير مسند</option>{teachers.map(t=><option key={t.id} value={t.id}>{t.full_name}</option>)}</select></label>}<label className=\"wide\">الوصف<textarea value={form.description} onChange={e=>update('description',e.target.value)}/></label></>}",
-      "manager circle teacher selector")
-assert "const [teachers,setTeachers]=useState<any[]>([]);" in source
-
-# The teacher selector state may have been injected by an earlier revision.
-teacher_state = " const [teachers,setTeachers]=useState<any[]>([]);"
-seen_teacher_state = False
-normalized_lines = []
-for line in source.splitlines():
-    if line.strip() == teacher_state.strip():
-        if seen_teacher_state:
-            continue
-        seen_teacher_state = True
-    normalized_lines.append(line)
-source = "\n".join(normalized_lines) + "\n"
-
-target.write_text(source, encoding="utf-8")
-
-vite_env = target.parent / "vite-env.d.ts"
-vite_env.write_text('/// <reference types="vite/client" />\n', encoding="utf-8")
-
-updated = target.read_text(encoding="utf-8")
-assert "const teacherScope=profile.role==='teacher'&&['students','circles','attendance','memorization','evaluations'].includes(tab);" in updated
-assert "circle_enrollments').insert" in updated
-assert 'const additionalRevision=' in updated
-assert "status:archived?'active':'inactive'" in updated
-assert "const notifications=recipients.map((r: {id: string})=>" in updated
-assert "payload?.error||payload?.message" in updated
-assert vite_env.exists()
-print("Verified: teacher edit action enabled for activity records; delete remains manager-only; login errors are shown; Vite client types are declared.")
-
-# Web-only validation workflow: Android APK generation is intentionally deferred.
+  };"""
+remove_start = source.find("const remove=async(id:string)=>{")
+if remove_start >= 0:
+    remove_end = source.find("\n  };", remove_start)
+    if remove_end < 0:
+        raise SystemExit("Could not locate end of remove handler.")
+    source = source[:remove_start] + remove_block + source[remove_end + len("\n  };"):]
+elif "const remove=async(id:string,archived=false)=>{" not in source:
+    raise SystemExit("Could not locate remove handler; refusing a partial patch.")
