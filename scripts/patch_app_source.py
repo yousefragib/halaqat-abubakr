@@ -121,10 +121,11 @@ patch("const {error}=await supabase.from(config.table).insert(payload);",
 patch("columns:[['name','اسم الحلقة'],['location','الموقع'],['capacity','السعة']]",
       "columns:[['name','اسم الحلقة'],['location','الموقع'],['capacity','السعة'],['status','الحالة']]",
       "circle archive status column")
-source = source.replace(
-    "await enqueueWrite({ownerId:profile.id,table:config.table,payload});",
-    "await enqueueWrite({ownerId:profile.id,table:config.table,payload});if(additionalRevision)await enqueueWrite({ownerId:profile.id,table:config.table,payload:additionalRevision});"
-)
+if "if(additionalRevision)await enqueueWrite" not in source:
+    source = source.replace(
+        "await enqueueWrite({ownerId:profile.id,table:config.table,payload});",
+        "await enqueueWrite({ownerId:profile.id,table:config.table,payload});if(additionalRevision)await enqueueWrite({ownerId:profile.id,table:config.table,payload:additionalRevision});"
+    )
 patch("notification_audience:'all',attendance_status:",
       "notification_audience:'all',notification_priority:'normal',notification_channel:'in_app',also_revision:false,attendance_status:",
       "notification and same-session defaults")
