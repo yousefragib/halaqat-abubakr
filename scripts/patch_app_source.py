@@ -46,9 +46,9 @@ for debug_line in source.splitlines():
     if "remove(r.id" in debug_line or "أرشفة" in debug_line:
         print("DELETE_DEBUG:", debug_line[:1200])
 
-old_map = "const notifications=recipients.map(r=>({recipient_id:r.id,title,body,category:'general'}));"
-new_map = "const notifications=recipients.map((r: {id: string})=>({recipient_id:r.id,title,body,category:'general'}));"
-replace_once(old_map,new_map,"notification recipient typing","const notifications=recipients.map((r: {id: string})=>")
+for debug_line in source.splitlines():
+    if "recipients.map" in debug_line or "notification" in debug_line and "insert" in debug_line:
+        print("NOTIFY_DEBUG:", debug_line[:2500])
 
 replace_once("if(['attendance','memorization','evaluations'].includes(tab)){",
              "if(['students','attendance','memorization','evaluations'].includes(tab)){",
