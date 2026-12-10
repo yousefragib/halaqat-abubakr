@@ -116,3 +116,5 @@ assert "const notifications=recipients.map((r: {id: string})=>" in updated
 assert "payload?.error||payload?.message" in updated
 assert vite_env.exists()
 print("Verified: teacher edit action enabled for activity records; delete remains manager-only; login errors are shown; Vite client types are declared.")
+
+# Web-only validation workflow: Android APK generation is intentionally deferred.
