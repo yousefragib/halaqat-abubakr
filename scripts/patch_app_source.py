@@ -97,8 +97,8 @@ delete_block = """const remove=async(id:string)=>{
 remove_re = r"const remove=async\(id:string(?:,archived=false)?\)=>\{[\s\S]*?\n\s*\};"
 m = re.search(remove_re,source)
 if m:
-    source = source[:m.start()] + archive_block + source[m.end():]
-elif "const remove=async(id:string,archived=false)=>{" not in source:
+    source = source[:m.start()] + delete_block + source[m.end():]
+elif "const remove=async(id:string)=>{" not in source:
     raise SystemExit("Could not locate remove handler; refusing a partial patch.")
 
 replace_once("columns:[['name','اسم الحلقة'],['location','الموقع'],['capacity','السعة']]",
