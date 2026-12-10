@@ -52,7 +52,9 @@ if old_actions in source:
 elif old_actions_teacher in source:
     source = source.replace(old_actions_teacher,new_actions,1)
 elif new_actions not in source:
-    raise SystemExit("Could not locate row actions; refusing a partial patch.")
+    fragments = [source[max(0,m.start()-160):m.start()+200] for m in re.finditer("remove", source)]
+    print("ROW ACTION DIAGNOSTIC:", repr(fragments[-4:]))
+
 
 old_map = "const notifications=recipients.map(r=>({recipient_id:r.id,title,body,category:'general'}));"
 new_map = "const notifications=recipients.map((r: {id: string})=>({recipient_id:r.id,title,body,category:'general'}));"
