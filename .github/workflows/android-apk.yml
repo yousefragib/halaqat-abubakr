@@ -2,6 +2,16 @@ name: Build Web Application
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "halaqat-system.zip"
+      - ".github/workflows/android-apk.yml"
+      - "scripts/patch_app_source.py"
+
+concurrency:
+  group: halaqat-web-source-main
+  cancel-in-progress: false
 
 permissions:
   contents: write
