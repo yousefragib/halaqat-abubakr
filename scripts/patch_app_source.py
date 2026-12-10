@@ -160,6 +160,99 @@ for line in source.splitlines():
 source = "\n".join(normalized) + "\n"
 
 
+
+# Notification targeting, priority, channel selection, delivery tracking and read receipts.
+if "const [profilesList,setProfilesList]" not in source:
+    teacher_state_marker = "const [teachers,setTeachers]=useState<any[]>([]);"
+    if teacher_state_marker not in source:
+        raise SystemExit("Could not locate teacher state for notification recipients.")
+    source = source.replace(teacher_state_marker, teacher_state_marker + "\n const [profilesList,setProfilesList]=useState<any[]>([]);\n const [deliveryRows,setDeliveryRows]=useState<any[]>([]);", 1)
+
+if "notification_recipient:" not in source:
+    source = source.replace("notification_audience:'all'",
+        "notification_audience:'all',notification_recipient:'',notification_priority:'normal',notification_channel:'in_app'", 1)
+
+profile_effect = " useEffect(()=>{if(tab==='notifications'&&canManage){supabase.from('profiles').select('id,full_name,role,phone,whatsapp_opt_in').eq('status','active').order('full_name').then(({data})=>setProfilesList(data||[]));}},[tab,canManage]);"
+if profile_effect not in source:
+    manage_marker = " const canManage=['admin','supervisor'].includes(profile.role);"
+    if manage_marker not in source:
+        raise SystemExit("Could not locate manager permission for notification recipients.")
+    source = source.replace(manage_marker, manage_marker + "\n" + profile_effect, 1)
+
+delivery_effect = " useEffect(()=>{if(tab==='notifications'&&canManage){supabase.from('notification_deliveries').select('id,recipient_phone,status,channel,last_error,created_at').order('created_at',{ascending:false}).limit(30).then(({data})=>setDeliveryRows(data||[]));}},[tab,canManage]);"
+if delivery_effect not in source:
+    manage_marker = " const canManage=['admin','supervisor'].includes(profile.role);"
+    source = source.replace(manage_marker, manage_marker + "\n" + delivery_effect, 1)
+
+replace_once("let audienceQuery:any=supabase.from('profiles').select('id').eq('status','active');",
+             "let audienceQuery:any=supabase.from('profiles').select('id,phone,whatsapp_opt_in').eq('status','active');",
+             "notification recipient phone and consent fields",
+             "select('id,phone,whatsapp_opt_in').eq('status','active')")
+
+replace_once("if(form.notification_audience==='teachers')audienceQuery=audienceQuery.eq('role','teacher');",
+             "if(form.notification_audience==='teachers')audienceQuery=audienceQuery.eq('role','teacher');\n      if(form.notification_audience==='specific'){if(!form.notification_recipient)throw new Error('اختر الحساب المستهدف.');audienceQuery=audienceQuery.eq('id',form.notification_recipient);}",
+             "specific notification recipient filter",
+             "notification_audience==='specific'")
+
+old_notification_map = "const notifications=recipients.map((r: {id: string})=>({recipient_id:r.id,title,body,category:'general'}));"
+new_notification_map = "const notifications=recipients.map((r: {id:string;phone:string|null;whatsapp_opt_in:boolean})=>({id:crypto.randomUUID(),recipient_id:r.id,title,body,category:form.notification_audience==='specific'?'specific':'general',priority:form.notification_priority,channel:form.notification_channel}));"
+replace_once(old_notification_map,new_notification_map,"notification metadata payload","priority:form.notification_priority")
+
+old_notification_insert = """const {error}=await supabase.from('notifications').insert(notifications);
+      if(error)throw error;"""
+new_notification_insert = """const {error}=await supabase.from('notifications').insert(notifications);
+      if(error)throw error;
+      let queuedWhatsApp=0;
+      if(form.notification_channel==='whatsapp'||form.notification_channel==='both'){
+        const deliveries=notifications.map((notification:any)=>{
+          const recipient=recipients.find((r:any)=>r.id===notification.recipient_id);
+          const eligible=!!recipient?.phone&&!!recipient?.whatsapp_opt_in;
+          if(eligible)queuedWhatsApp++;
+          return {notification_id:notification.id,recipient_id:notification.recipient_id,channel:'whatsapp',recipient_phone:recipient?.phone||null,status:eligible?'queued':'skipped',last_error:eligible?null:!recipient?.phone?'لا يوجد رقم هاتف مسجل':'لم يوافق المستلم على رسائل واتساب'};
+        });
+        const {error:deliveryError}=await supabase.from('notification_deliveries').insert(deliveries);
+        if(deliveryError)throw deliveryError;
+      }"""
+replace_once(old_notification_insert,new_notification_insert,"notification delivery queue","notification_deliveries').insert(deliveries)")
+
+old_notification_message = "setMsg(" + chr(96) + "تم نشر التنبيه إلى " + chr(36) + "{notifications.length} حساباً." + chr(96) + ");"
+new_notification_message = "setMsg('تم نشر التنبيه إلى '+notifications.length+' حساباً.'+(form.notification_channel==='in_app'?'':queuedWhatsApp?' وأضيفت '+queuedWhatsApp+' رسالة واتساب إلى قائمة الانتظار؛ لم تُرسل بعد.':' ولم توجد أرقام مؤهلة وموافقات واتساب للإرسال.'));"
+replace_once(old_notification_message,new_notification_message,"notification send result","queuedWhatsApp+' رسالة واتساب إلى قائمة الانتظار")
+
+replace_once("<option value=\"teachers\">المعلمون فقط</option></select></label></>}",
+             "<option value=\"teachers\">المعلمون فقط</option><option value=\"specific\">حساب محدد</option></select></label>{form.notification_audience==='specific'&&<label>الحساب المستهدف<select required value={form.notification_recipient} onChange={e=>update('notification_recipient',e.target.value)}><option value=\"\">اختر الحساب</option>{profilesList.map(p=><option key={p.id} value={p.id}>{p.full_name} — {p.role}</option>)}</select></label>}<label>الأهمية<select value={form.notification_priority} onChange={e=>update('notification_priority',e.target.value)}><option value=\"normal\">عادية</option><option value=\"high\">مهمة</option><option value=\"urgent\">عاجلة</option></select></label><label>قناة الإرسال<select value={form.notification_channel} onChange={e=>update('notification_channel',e.target.value)}><option value=\"in_app\">داخل النظام</option><option value=\"both\">داخل النظام + واتساب</option><option value=\"whatsapp\">واتساب</option></select></label></>}",
+             "notification audience, priority and channel controls",
+             "notification_priority")
+
+mark_read = """const markNotificationRead=async(id:string)=>{
+    const readAt=new Date().toISOString();
+    const {error}=await supabase.from('notifications').update({read_at:readAt}).eq('id',id);
+    if(error)setMsg('تعذر تسجيل القراءة: '+error.message);
+    else{setRows(rows=>rows.map(r=>r.id===id?{...r,read_at:readAt}:r));setMsg('تم تسجيل قراءة التنبيه.');}
+  };"""
+if "const markNotificationRead=async(id:string)=>{" not in source:
+    remove_marker = "const remove=async(id:string,archived=false)=>{"
+    if remove_marker not in source:
+        raise SystemExit("Could not locate action handlers for notification read tracking.")
+    source = source.replace(remove_marker, mark_read + "\n  " + remove_marker, 1)
+
+replace_once("{canEdit&&tab!=='notifications'&&<th>إجراءات</th>}",
+             "{(canEdit&&tab!=='notifications'||tab==='notifications')&&<th>حالة القراءة</th>}",
+             "notification read column header",
+             "tab==='notifications')&&<th>حالة القراءة</th>")
+
+replace_once("</td>}</tr>):<tr><td colSpan={config.columns.length+1}",
+             "</td>}{tab==='notifications'&&<td>{r.read_at?<span className=\"pill success\">مقروء</span>:<button className=\"soft-button\" type=\"button\" onClick={()=>markNotificationRead(r.id)}>تحديد كمقروء</button>}</td>}</tr>):<tr><td colSpan={config.columns.length+1}",
+             "recipient mark notification read control",
+             "markNotificationRead(r.id)")
+
+delivery_panel = """{tab==='notifications'&&canManage&&<div className="panel"><h3>متابعة رسائل واتساب</h3>{deliveryRows.length?<div className="table-wrap"><table><thead><tr><th>الرقم</th><th>الحالة</th><th>ملاحظات</th></tr></thead><tbody>{deliveryRows.map(d=><tr key={d.id}><td>{d.recipient_phone||'—'}</td><td>{d.status==='queued'?'في الانتظار':d.status==='skipped'?'غير مؤهل':d.status==='sent'?'أُرسل':d.status==='delivered'?'تم التسليم':d.status==='read'?'مقروء':'فشل'}</td><td>{d.last_error||'—'}</td></tr>)}</tbody></table></div>:<p>لا توجد سجلات إرسال حتى الآن.</p>}</div>}"""
+if "متابعة رسائل واتساب" not in source:
+    table_marker = '<div className="panel table-panel">'
+    if table_marker not in source:
+        raise SystemExit("Could not locate table panel to show delivery results.")
+    source = source.replace(table_marker, delivery_panel + "\n  " + table_marker, 1)
+
 target.write_text(source,encoding="utf-8")
 vite_env = target.parent / "vite-env.d.ts"
 vite_env.write_text('/// <reference types="vite/client" />\n',encoding="utf-8")
