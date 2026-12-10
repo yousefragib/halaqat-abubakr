@@ -19,6 +19,7 @@ elif "payload?.error||payload?.message" not in source:
     raise SystemExit("Could not locate the login error handler; refusing a partial patch.")
 
 old_activity = """ const activity=['attendance','memorization','evaluations'].includes(tab);
+ const canEdit=canManage||(activity&&profile.role==='teacher');
  const add=async(e:FormEvent)=>{"""
 new_activity = """ const activity=['attendance','memorization','evaluations'].includes(tab);
  const teacherScope=profile.role==='teacher'&&['students','circles','attendance','memorization','evaluations'].includes(tab);
@@ -26,7 +27,7 @@ new_activity = """ const activity=['attendance','memorization','evaluations'].in
  const add=async(e:FormEvent)=>{"""
 if old_activity in source:
     source = source.replace(old_activity, new_activity, 1)
-elif "const canEdit=canManage||(activity&&profile.role==='teacher');" not in source:
+elif "const teacherScope=profile.role==='teacher'&&['students','circles','attendance','memorization','evaluations'].includes(tab);" not in source:
     raise SystemExit("Could not locate the activity permission block; refusing a partial patch.")
 
 old_header = "{canManage&&tab!=='notifications'&&<th>إجراءات</th>}"
