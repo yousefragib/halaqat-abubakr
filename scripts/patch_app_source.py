@@ -124,7 +124,7 @@ source = source.replace(
     "await enqueueWrite({ownerId:profile.id,table:config.table,payload});if(additionalRevision)await enqueueWrite({ownerId:profile.id,table:config.table,payload:additionalRevision});"
 )
 replace_once("</option></select></label><label>اسم السورة<input required value={form.surah_name}",
-             "</option></select></label>{form.record_type==='new'&&<label className=\"wide\"><input type=\"checkbox\" checked={!!form.also_revision} onChange={e=>update('also_revision',e.target.checked)}/> تسجيل مراجعة أيضاً في الجلسة نفسها</label>}<label>اسم السورة<input required value={form.surah_name}",
+             "</option></select></label>{form.record_type==='new'&&<label className=\"wide\"><input type=\"checkbox\" checked={!!form.also_revision} onChange={e=>update('also_revision',e.target.checked?'true':'false')}/> تسجيل مراجعة أيضاً في الجلسة نفسها</label>}<label>اسم السورة<input required value={form.surah_name}",
              "same-session memorization checkbox","form.also_revision")
 
 # Keep manager circle assignment UI and deduplicate an earlier duplicated React state declaration.
