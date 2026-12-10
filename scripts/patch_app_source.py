@@ -110,9 +110,12 @@ replace_once("columns:[['name','اسم الحلقة'],['location','الموقع'
 replace_once("notification_audience:'all',attendance_status:",
              "notification_audience:'all',also_revision:false,attendance_status:",
              "same-session memorization form default","notification_audience:'all',also_revision:false")
-replace_once("if(!editingId)payload.id=crypto.randomUUID();\n    if(activity&&!editingId)payload.client_record_id=crypto.randomUUID();",
-             "if(!editingId)payload.id=crypto.randomUUID();\n    if(activity&&!editingId)payload.client_record_id=crypto.randomUUID();\n    const additionalRevision=tab==='memorization'&&!editingId&&form.record_type==='new'&&form.also_revision?{...payload,id:crypto.randomUUID(),client_record_id:crypto.randomUUID(),record_type:'revision'}:null;",
-             "dual memorization payload","const additionalRevision=tab==='memorization'")
+revision_snippet = "    const additionalRevision=tab==='memorization'&&!editingId&&form.record_type==='new'&&form.also_revision?{...payload,id:crypto.randomUUID(),client_record_id:crypto.randomUUID(),record_type:'revision'}:null;"
+client_id_marker = "payload.client_record_id=crypto.randomUUID();"
+if revision_snippet.strip() not in source:
+    if client_id_marker not in source:
+        raise SystemExit("Could not locate client record id creation for dual memorization.")
+    source = source.replace(client_id_marker, client_id_marker + "\n" + revision_snippet, 1)
 replace_once("const {error}=await supabase.from(config.table).insert(payload);",
              "const {error}=await supabase.from(config.table).insert(additionalRevision?[payload,additionalRevision]:payload);",
              "dual memorization insert","insert(additionalRevision?[payload,additionalRevision]:payload)")
