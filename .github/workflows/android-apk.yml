@@ -46,6 +46,17 @@ jobs:
             git commit -m "Apply verified web application fixes"
             git push origin HEAD:main
           fi
+      - name: Package inspectable web source
+        run: |
+          cd deploy-src
+          zip -qr ../halaqat-web-source.zip halaqat-system
+      - name: Upload inspectable web source
+        uses: actions/upload-artifact@v4
+        with:
+          name: halaqat-web-source
+          path: halaqat-web-source.zip
+          if-no-files-found: error
+          retention-days: 7
       - name: Install dependencies and build web app
         working-directory: deploy-src/halaqat-system
         run: npm install && npm run build
