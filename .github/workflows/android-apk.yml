@@ -10,6 +10,7 @@ on:
       - "scripts/patch_app_source.py"
       - "scripts/apply_hard_delete.py"
       - "scripts/repair_android.py"
+      - "scripts/upgrade_offline_navigation.py.gz.b64"
 
 concurrency:
   group: halaqat-web-source-main
@@ -39,6 +40,8 @@ jobs:
         run: |
           python3 scripts/patch_app_source.py deploy-src/halaqat-system/src/App.tsx
           python3 scripts/apply_hard_delete.py deploy-src/halaqat-system
+          base64 -d scripts/upgrade_offline_navigation.py.gz.b64 | gzip -dc > /tmp/upgrade_offline_navigation.py
+          python3 /tmp/upgrade_offline_navigation.py deploy-src/halaqat-system
           rm -f halaqat-system-patched.zip
           cd deploy-src
           zip -qr ../halaqat-system-patched.zip halaqat-system
@@ -57,7 +60,11 @@ jobs:
           retention-days: 7
       - name: Install dependencies and build web app
         working-directory: deploy-src/halaqat-system
-        run: npm install && npm run build
+        run: |
+          npm install
+          CORE_VERSION=$(node -p "require('./node_modules/@capacitor/core/package.json').version")
+          npm install --no-save "@capacitor/app@${CORE_VERSION}"
+          npm run build
 
       - name: Set up Java for Android
         uses: actions/setup-java@v4
@@ -68,7 +75,7 @@ jobs:
         working-directory: deploy-src/halaqat-system
         run: |
           CORE_VERSION=$(node -p "require('./node_modules/@capacitor/core/package.json').version")
-          npm install --no-save "@capacitor/android@${CORE_VERSION}"
+          npm install --no-save "@capacitor/android@${CORE_VERSION}" "@capacitor/app@${CORE_VERSION}"
           if [ ! -d android ]; then
             npx cap add android
           fi
