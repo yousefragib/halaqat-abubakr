@@ -300,6 +300,9 @@ specific_filter = "if(form.notification_audience==='specific'){if(!form.notifica
 source = re.sub(r"(?:\s*" + re.escape(specific_filter) + r"){2,}", specific_filter, source)
 extra_revision_queue = "if(additionalRevision)await enqueueWrite({ownerId:profile.id,table:config.table,payload:additionalRevision});"
 source = re.sub(r"(?:\s*" + re.escape(extra_revision_queue) + r"){2,}", extra_revision_queue, source)
+teacher_config = "teachers:{table:'profiles',title:'معلمو الحلقات',desc:'قائمة جميع المعلمين والحلقات والطلاب المسندين إليهم',columns:[['full_name','اسم المعلم'],['phone','الهاتف'],['circle_names','الحلقات المسندة'],['student_count','عدد الطلاب'],['status','الحالة']],add:false},"
+while teacher_config + teacher_config in source:
+    source = source.replace(teacher_config + teacher_config, teacher_config)
 read_cell = "{tab==='notifications'&&<td>{r.read_at?<span className=\"pill success\">مقروء</span>:<button className=\"soft-button\" type=\"button\" onClick={()=>markNotificationRead(r.id)}>تحديد كمقروء</button>}</td>}"
 source = re.sub(re.escape(read_cell) + r"(?:\s*" + re.escape(read_cell) + r")+", read_cell, source)
 teacher_enrollment_queue = "if(teacherEnrollmentPayload)await enqueueWrite({ownerId:profile.id,table:'circle_enrollments',payload:teacherEnrollmentPayload});"
@@ -436,7 +439,8 @@ ensure_replace(
     "teacher student offline queue"
 )
 base_enqueue = "await enqueueWrite({ownerId:profile.id,table:config.table,payload});"
-source = source.replace(base_enqueue, base_enqueue + "if(teacherEnrollmentPayload)await enqueueWrite({ownerId:profile.id,table:'circle_enrollments',payload:teacherEnrollmentPayload});")
+source = source.replace(teacher_enrollment_queue, "").replace(extra_revision_queue, "")
+source = source.replace(base_enqueue, base_enqueue + teacher_enrollment_queue + extra_revision_queue)
 ensure_replace(
     "await supabase.from('circle_enrollments').insert({id:crypto.randomUUID(),circle_id:form.circle_id,student_id:payload.id,started_on:new Date().toISOString().slice(0,10),status:'active'});",
     "await supabase.from('circle_enrollments').insert(teacherEnrollmentPayload);",
