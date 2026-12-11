@@ -12,6 +12,7 @@ on:
       - "scripts/repair_android.py"
       - "scripts/upgrade_offline_navigation.py.gz.b64"
       - "scripts/offline_first_patch.py.gz.b64"
+      - "scripts/add_monthly_reports_ui.py"
 
 concurrency:
   group: halaqat-web-source-main
@@ -45,6 +46,7 @@ jobs:
           python3 /tmp/upgrade_offline_navigation.py deploy-src/halaqat-system
           base64 -d scripts/offline_first_patch.py.gz.b64 | gzip -dc > /tmp/offline_first_patch.py
           python3 /tmp/offline_first_patch.py deploy-src/halaqat-system
+          python3 scripts/add_monthly_reports_ui.py deploy-src/halaqat-system
           rm -f halaqat-system-patched.zip
           cd deploy-src
           zip -qr ../halaqat-system-patched.zip halaqat-system
