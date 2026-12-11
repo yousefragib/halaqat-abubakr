@@ -63,7 +63,7 @@ jobs:
         run: |
           npm install
           CORE_VERSION=$(node -p "require('./node_modules/@capacitor/core/package.json').version")
-          npm install --no-save "@capacitor/app@${CORE_VERSION}"
+          npm install --no-save "@capacitor/app@^7.0.0"
           npm run build
 
       - name: Set up Java for Android
@@ -75,7 +75,7 @@ jobs:
         working-directory: deploy-src/halaqat-system
         run: |
           CORE_VERSION=$(node -p "require('./node_modules/@capacitor/core/package.json').version")
-          npm install --no-save "@capacitor/android@${CORE_VERSION}" "@capacitor/app@${CORE_VERSION}"
+          npm install --no-save "@capacitor/android@${CORE_VERSION}" "@capacitor/app@^7.0.0"
           if [ ! -d android ]; then
             npx cap add android
           fi
