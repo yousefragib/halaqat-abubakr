@@ -466,8 +466,9 @@ for line in offline.splitlines():
 offline = "\n".join(offline_lines) + "\n"
 offline = offline.replace("'students' | 'circles' | 'attendance' | 'memorization_records' | 'evaluations';",
                           "'students' | 'circles' | 'circle_enrollments' | 'attendance' | 'memorization_records' | 'evaluations';")
-offline = offline.replace("const DB_NAME = 'halaqat-offline-v1';\nconst STORE = 'pending-writes';\nconst SNAPSHOTS = 'snapshots';",
-"""const DB_NAME = 'halaqat-offline-v1';
+if "const KEYS =" not in offline:
+    offline = offline.replace("const DB_NAME = 'halaqat-offline-v1';\nconst STORE = 'pending-writes';\nconst SNAPSHOTS = 'snapshots';",
+                              """const DB_NAME = 'halaqat-offline-v1';
 const STORE = 'pending-writes';
 const SNAPSHOTS = 'snapshots';
 const KEYS = 'encryption-keys';""")
