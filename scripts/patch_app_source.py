@@ -429,6 +429,11 @@ ensure_replace(
     "teacher enrollment online insert"
 )
 ensure_replace(
+    "const {error:enrollmentError}=await supabase.from('circle_enrollments').insert(teacherEnrollmentPayload);",
+    "if(!teacherEnrollmentPayload)throw new Error('بيانات إلحاق الطالب بالحلقة غير مكتملة.');const {error:enrollmentError}=await supabase.from('circle_enrollments').insert(teacherEnrollmentPayload);",
+    "narrow teacher enrollment payload"
+)
+ensure_replace(
     "{(canEdit&&tab!=='notifications'||tab==='notifications')&&<th>حالة القراءة</th>}",
     "{canEdit&&tab!=='notifications'&&<th>إجراءات</th>}{tab==='notifications'&&<th>حالة القراءة</th>}",
     "table action headers"
