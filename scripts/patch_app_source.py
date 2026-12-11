@@ -48,7 +48,7 @@ for debug_line in source.splitlines():
 
 # Replace the existing archive/restore action with a delete action.
 old_archive_button = """{(canManage||profile.role==='teacher'&&['students','circles'].includes(config.table)&&r.status!=='inactive')&&<button className="soft-button danger-button" type="button" onClick={()=>remove(r.id,r.status==='inactive')}>{['students','circles'].includes(config.table)?(r.status==='inactive'?'استعادة':'أرشفة'):'حذف'}</button>}"""
-new_delete_button = """{(canManage||profile.role==='teacher'&&['students','circles'].includes(config.table))&&r.status!=='inactive'&&<button className="soft-button danger-button" type="button" onClick={()=>remove(r.id)}>حذف</button>}"""
+new_delete_button = """{(canManage||profile.role==='teacher'&&['students','attendance','memorization','evaluations'].includes(config.table))&&<button className="soft-button danger-button" type="button" onClick={()=>remove(r.id)}>حذف</button>}"""
 if old_archive_button in source:
     source = source.replace(old_archive_button,new_delete_button,1)
 elif new_delete_button not in source:
@@ -87,14 +87,27 @@ replace_once(old_student_form,new_student_form,"teacher student circle selector"
 
 # Delete students/circles from active lists while preserving linked history.
 delete_block = """const remove=async(id:string)=>{
-    const scopedDelete=['students','circles'].includes(config.table);
-    const allowed=canManage||(profile.role==='teacher'&&scopedDelete);
-    if(!allowed||!confirm(scopedDelete?'هل تريد حذف هذا السجل من القائمة؟ ستبقى سجلاته التاريخية محفوظة.':'هل تريد حذف هذا السجل نهائياً؟'))return;
-    const {error}=scopedDelete
-      ?await supabase.from(config.table).update({status:'inactive'}).eq('id',id)
-      :await supabase.from(config.table).delete().eq('id',id);
-    if(error)setMsg('تعذر تنفيذ الحذف: '+error.message);
-    else{setMsg('تم حذف السجل من القائمة مع الاحتفاظ بسجلاته التاريخية.');setRows(r=>r.filter(x=>x.id!==id))}
+    const table=config.table;
+    const isTeacher=profile.role==='teacher';
+    if(isTeacher&&table==='students'){
+      if(!confirm('حذف الطالب من حلقاتك فقط؟ سيبقى ملفه وسجلاته لدى الإدارة والمعلمين الآخرين.'))return;
+      const {data:ownedCircles,error:circleError}=await supabase.from('circles').select('id').eq('teacher_id',profile.id);
+      if(circleError){setMsg('تعذر تحديد حلقاتك: '+circleError.message);return;}
+      const circleIds=(ownedCircles||[]).map((circle:any)=>circle.id);
+      if(!circleIds.length){setMsg('لا توجد حلقات مسندة إليك.');return;}
+      const {error}=await supabase.from('circle_enrollments').delete().eq('student_id',id).in('circle_id',circleIds);
+      if(error){setMsg('تعذر حذف الطالب من الحلقة: '+error.message);return;}
+      setRows(rows=>rows.filter(row=>row.id!==id));
+      setMsg('تم حذف الطالب من قوائم حلقاتك، مع الاحتفاظ بملفه وسجلاته التاريخية.');
+      return;
+    }
+    const teacherActivity=isTeacher&&['attendance','memorization','evaluations'].includes(tab);
+    if(!(canManage||teacherActivity)){setMsg('ليست لديك صلاحية حذف هذا السجل.');return;}
+    if(!confirm('هل تريد حذف هذا السجل نهائياً من قاعدة البيانات؟'))return;
+    const {error}=await supabase.from(table).delete().eq('id',id);
+    if(error){setMsg('تعذر الحذف: '+error.message+' إذا كان السجل مرتبطاً بتاريخ دراسي فلن يُحذف حفاظاً على سلامة البيانات.');return;}
+    setRows(rows=>rows.filter(row=>row.id!==id));
+    setMsg('تم حذف السجل نهائياً من قاعدة البيانات.');
   };"""
 remove_re = r"const remove=async\(id:string(?:,archived=false)?\)=>\{[\s\S]*?\n\s*\};"
 m = re.search(remove_re,source)
@@ -270,7 +283,8 @@ assert "circle_enrollments').insert" in updated
 assert "const remove=async(id:string)=>{" in updated
 assert "const additionalRevision=" in updated
 assert "insert(additionalRevision?[payload,additionalRevision]:payload)" in updated
-assert "status:'inactive'" in updated
+assert "circle_enrollments').delete()" in updated
+assert "from(table).delete().eq('id',id)" in updated
 assert "payload?.error||payload?.message" in updated
 assert vite_env.exists()
-print("Verified: teacher-scoped delete from active list with history preservation, dual memorization, and login diagnostics.")
+print("Verified: teacher enrollment removal, scoped activity deletion, dual memorization, and login diagnostics.")
