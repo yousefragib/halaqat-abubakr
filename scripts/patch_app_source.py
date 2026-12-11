@@ -303,7 +303,7 @@ source = re.sub(r"(?:\s*" + re.escape(extra_revision_queue) + r"){2,}", extra_re
 read_cell = "{tab==='notifications'&&<td>{r.read_at?<span className=\"pill success\">مقروء</span>:<button className=\"soft-button\" type=\"button\" onClick={()=>markNotificationRead(r.id)}>تحديد كمقروء</button>}</td>}"
 source = re.sub(re.escape(read_cell) + r"(?:\s*" + re.escape(read_cell) + r")+", read_cell, source)
 teacher_enrollment_queue = "if(teacherEnrollmentPayload)await enqueueWrite({ownerId:profile.id,table:'circle_enrollments',payload:teacherEnrollmentPayload});"
-source = re.sub(r"(?:\\s*" + re.escape(teacher_enrollment_queue) + r"){2,}", teacher_enrollment_queue, source)
+source = re.sub(r"(?:\s*" + re.escape(teacher_enrollment_queue) + r"){2,}", teacher_enrollment_queue, source)
 # Remove duplicate generated declarations left by previous patch attempts.
 clean_lines = []
 seen_enrollment_payload = False
@@ -313,7 +313,7 @@ for line in source.splitlines():
             continue
         seen_enrollment_payload = True
     clean_lines.append(line)
-source = "\\n".join(clean_lines) + "\\n"
+source = "\n".join(clean_lines) + "\n"
 offline_lines = []
 seen_keys_decl = False
 for line in offline.splitlines():
@@ -322,7 +322,7 @@ for line in offline.splitlines():
             continue
         seen_keys_decl = True
     offline_lines.append(line)
-offline = "\\n".join(offline_lines) + "\\n"
+offline = "\n".join(offline_lines) + "\n"
 
 def ensure_replace(old, new, label):
     global source
