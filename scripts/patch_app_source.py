@@ -48,7 +48,7 @@ for debug_line in source.splitlines():
 
 # Replace the existing archive/restore action with a delete action.
 old_archive_button = """{(canManage||profile.role==='teacher'&&['students','circles'].includes(config.table)&&r.status!=='inactive')&&<button className="soft-button danger-button" type="button" onClick={()=>remove(r.id,r.status==='inactive')}>{['students','circles'].includes(config.table)?(r.status==='inactive'?'استعادة':'أرشفة'):'حذف'}</button>}"""
-new_delete_button = """{(canManage||profile.role==='teacher'&&['students','attendance','memorization','evaluations'].includes(config.table))&&<button className="soft-button danger-button" type="button" onClick={()=>remove(r.id)}>حذف</button>}"""
+new_delete_button = """{(canManage||profile.role==='teacher'&&(config.table==='students'||['attendance','memorization','evaluations'].includes(tab)))&&<button className="soft-button danger-button" type="button" onClick={()=>remove(r.id)}>حذف</button>}"""
 if old_archive_button in source:
     source = source.replace(old_archive_button,new_delete_button,1)
 elif new_delete_button not in source:
