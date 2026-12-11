@@ -49,3 +49,30 @@ jobs:
       - name: Install dependencies and build web app
         working-directory: deploy-src/halaqat-system
         run: npm install && npm run build
+
+      - name: Set up Java for Android
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Prepare Capacitor Android project
+        working-directory: deploy-src/halaqat-system
+        run: |
+          CORE_VERSION=$(node -p "require('./node_modules/@capacitor/core/package.json').version")
+          npm install --no-save "@capacitor/android@${CORE_VERSION}"
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+      - name: Build Android APK
+        working-directory: deploy-src/halaqat-system/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: halaqat-abubakr-debug-apk
+          path: deploy-src/halaqat-system/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
