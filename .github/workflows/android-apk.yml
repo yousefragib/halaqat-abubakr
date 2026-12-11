@@ -8,6 +8,7 @@ on:
       - "halaqat-system.zip"
       - ".github/workflows/android-apk.yml"
       - "scripts/patch_app_source.py"
+      - "scripts/apply_hard_delete.py"
       - "scripts/repair_android.py"
 
 concurrency:
@@ -37,6 +38,7 @@ jobs:
       - name: Apply app fixes and publish updated source archive
         run: |
           python3 scripts/patch_app_source.py deploy-src/halaqat-system/src/App.tsx
+          python3 scripts/apply_hard_delete.py deploy-src/halaqat-system
           rm -f halaqat-system-patched.zip
           cd deploy-src
           zip -qr ../halaqat-system-patched.zip halaqat-system
