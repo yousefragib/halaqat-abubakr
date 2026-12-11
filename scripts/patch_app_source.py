@@ -282,6 +282,262 @@ if "متابعة رسائل واتساب" not in source:
         raise SystemExit("Could not locate table panel to show delivery results.")
     source = source.replace(table_marker, delivery_panel + "\n  " + table_marker, 1)
 
+
+# Final repair pass: earlier patch releases could duplicate injected fragments.
+teacher_effect = " useEffect(()=>{if(tab==='circles'&&['admin','supervisor'].includes(profile.role)){supabase.from('profiles').select('id,full_name').eq('role','teacher').eq('status','active').order('full_name').then(({data})=>setTeachers(data||[]));}},[tab,profile.role]);"
+lines = source.splitlines()
+seen_teacher_effect = False
+clean_lines = []
+for line in lines:
+    if line == teacher_effect:
+        if seen_teacher_effect:
+            continue
+        seen_teacher_effect = True
+    clean_lines.append(line)
+source = "\n".join(clean_lines) + "\n"
+
+specific_filter = "if(form.notification_audience==='specific'){if(!form.notification_recipient)throw new Error('اختر الحساب المستهدف.');audienceQuery=audienceQuery.eq('id',form.notification_recipient);}"
+source = re.sub(r"(?:\s*" + re.escape(specific_filter) + r"){2,}", specific_filter, source)
+extra_revision_queue = "if(additionalRevision)await enqueueWrite({ownerId:profile.id,table:config.table,payload:additionalRevision});"
+source = re.sub(r"(?:\s*" + re.escape(extra_revision_queue) + r"){2,}", extra_revision_queue, source)
+read_cell = "{tab==='notifications'&&<td>{r.read_at?<span className=\"pill success\">مقروء</span>:<button className=\"soft-button\" type=\"button\" onClick={()=>markNotificationRead(r.id)}>تحديد كمقروء</button>}</td>}"
+source = re.sub(re.escape(read_cell) + r"(?:\s*" + re.escape(read_cell) + r")+", read_cell, source)
+
+def ensure_replace(old, new, label):
+    global source
+    if old in source:
+        source = source.replace(old, new, 1)
+    elif new not in source:
+        raise SystemExit("Could not apply required UI repair: " + label)
+
+ensure_replace(
+    "type Tab = 'overview'|'students'|'circles'|'attendance'|'memorization'|'evaluations'|'notifications';",
+    "type Tab = 'overview'|'students'|'circles'|'teachers'|'attendance'|'memorization'|'evaluations'|'reports'|'notifications';",
+    "tab type"
+)
+ensure_replace(
+    "const tabNames:Record<Tab,string>={overview:'الرئيسية',students:'الطلاب',circles:'الحلقات',attendance:'الحضور والغياب',memorization:'الحفظ والمراجعة',evaluations:'التقييمات',notifications:'التنبيهات'};",
+    "const tabNames:Record<Tab,string>={overview:'الرئيسية',students:'الطلاب',circles:'الحلقات',teachers:'معلمو الحلقات',attendance:'الحضور والغياب',memorization:'الحفظ والمراجعة',evaluations:'التقييمات',reports:'التقارير الشهرية',notifications:'التنبيهات'};",
+    "tab names"
+)
+ensure_replace(
+    "['overview','students','circles','attendance','memorization','evaluations','notifications'].includes(v)",
+    "['overview','students','circles','teachers','attendance','memorization','evaluations','reports','notifications'].includes(v)",
+    "history tabs"
+)
+ensure_replace(
+    "(['overview','students','circles','attendance','memorization','evaluations','notifications'] as Tab[])",
+    "(['overview','students','circles','teachers','attendance','memorization','evaluations','reports','notifications'] as Tab[])",
+    "navigation tabs"
+)
+ensure_replace(
+    "function allowed(role:Profile['role'],tab:Tab){if(role==='guardian')return ['overview','attendance','memorization','evaluations','notifications'].includes(tab);if(role==='teacher')return tab!=='notifications';return true}",
+    "function allowed(role:Profile['role'],tab:Tab){if(tab==='teachers')return role==='admin'||role==='supervisor';if(role==='guardian')return ['overview','attendance','memorization','evaluations','reports','notifications'].includes(tab);if(role==='teacher')return !['notifications','teachers'].includes(tab);return true}",
+    "role navigation permissions"
+)
+ensure_replace(
+    "students:{table:'students',title:'إدارة الطلاب',desc:'بيانات الطلاب المسجلين في الحلقات',columns:[['full_name','اسم الطالب'],['phone','رقم الهاتف'],['status','الحالة']],add:true}",
+    "students:{table:'students',title:'إدارة الطلاب',desc:'الملف الكامل للطلاب المسجلين في الحلقات',columns:[['full_name','اسم الطالب'],['birth_date','تاريخ الميلاد'],['phone','رقم الهاتف'],['address','العنوان'],['notes','ملاحظات'],['status','الحالة']],add:true}",
+    "full student record columns"
+)
+ensure_replace(
+    "circles:{table:'circles',title:'إدارة الحلقات',desc:'الحلقات القرآنية والمعلمون والمواقع',columns:[['name','اسم الحلقة'],['location','الموقع'],['capacity','السعة'],['status','الحالة']],add:true}",
+    "circles:{table:'circles',title:'إدارة الحلقات',desc:'الحلقات القرآنية والمعلمون والمواقع',columns:[['name','اسم الحلقة'],['location','الموقع'],['capacity','السعة'],['status','الحالة']],add:true},teachers:{table:'profiles',title:'معلمو الحلقات',desc:'قائمة جميع المعلمين والحلقات والطلاب المسندين إليهم',columns:[['full_name','اسم المعلم'],['phone','الهاتف'],['circle_names','الحلقات المسندة'],['student_count','عدد الطلاب'],['status','الحالة']],add:false}",
+    "teacher directory page"
+)
+ensure_replace(
+    "evaluations:{table:'evaluations',title:'تقييمات الطلاب',desc:'مستويات الحفظ والمراجعة والسلوك',columns:[['evaluation_date','التاريخ'],['memorization_score','الحفظ'],['revision_score','المراجعة'],['conduct_score','السلوك']],add:true},notifications:",
+    "evaluations:{table:'evaluations',title:'تقييمات الطلاب',desc:'مستويات الحفظ والمراجعة والسلوك',columns:[['evaluation_date','التاريخ'],['memorization_score','الحفظ'],['revision_score','المراجعة'],['conduct_score','السلوك']],add:true},reports:{table:'monthly_guardian_reports',title:'التقارير الشهرية',desc:'تقارير متابعة الطلاب الشهرية',columns:[['report_month','الشهر'],['summary','ملخص التقرير']],add:false},notifications:",
+    "monthly reports page"
+)
+ensure_replace(
+    "const {data,error}=await supabase.from(config.table).select('*').order(order,{ascending:false}).limit(200);",
+    "let query:any=supabase.from(config.table).select('*');if(tab==='teachers')query=query.eq('role','teacher');const {data,error}=await query.order(order,{ascending:false}).limit(200);",
+    "teacher query filter"
+)
+ensure_replace(
+    "let baseRows=data||[];",
+    """let baseRows=data||[];
+   if(tab==='teachers'){
+     const [circleResult,enrollmentResult]=await Promise.all([
+       supabase.from('circles').select('id,name,teacher_id').eq('status','active'),
+       supabase.from('circle_enrollments').select('circle_id,student_id').eq('status','active')
+     ]);
+     const circleRows=circleResult.data||[];
+     const enrollmentRows=enrollmentResult.data||[];
+     baseRows=baseRows.filter((t:any)=>t.role==='teacher').map((t:any)=>{
+       const assigned=circleRows.filter((c:any)=>c.teacher_id===t.id);
+       const ids=assigned.map((c:any)=>c.id);
+       const count=new Set(enrollmentRows.filter((e:any)=>ids.includes(e.circle_id)).map((e:any)=>e.student_id)).size;
+       return {...t,circle_names:assigned.map((c:any)=>c.name).join('، ')||'غير مسند',student_count:count};
+     });
+   }""",
+    "teacher directory joins"
+)
+ensure_replace(
+    "const canEdit=canManage||teacherScope;",
+    "const canEdit=(canManage||teacherScope)&&tab!=='teachers'&&tab!=='reports';",
+    "readonly directory and reports"
+)
+ensure_replace(
+    "tab==='circles'||tab==='students'?'created_at':tab==='attendance'?'attendance_date'",
+    "tab==='circles'||tab==='students'||tab==='teachers'?'created_at':tab==='reports'?'report_month':tab==='attendance'?'attendance_date'",
+    "directory and report ordering"
+)
+ensure_replace(
+    ":k.endsWith('_date')||k==='created_at'?r[k]?new Date(r[k]).toLocaleDateString('ar'): '—':r[k]??'—'",
+    ":k==='summary'?'الحضور '+(r[k]?.present??0)+'/'+(r[k]?.attendance_total??0)+' • الحفظ '+(r[k]?.new_memorization_pages??0)+' صفحة • المراجعة '+(r[k]?.revision_pages??0)+' صفحة • متوسط الحفظ '+(r[k]?.memorization_average??'—'):k.endsWith('_date')||k==='created_at'?r[k]?new Date(r[k]).toLocaleDateString('ar'): '—':r[k]??'—'",
+    "report summary display"
+)
+ensure_replace("full_name:'',phone:'',address:'',name:", "full_name:'',birth_date:'',phone:'',address:'',student_notes:'',name:", "student form defaults")
+ensure_replace(
+    "if(tab==='students')payload={full_name:form.full_name.trim(),phone:form.phone||null,address:form.address||null};",
+    "if(tab==='students')payload={full_name:form.full_name.trim(),birth_date:form.birth_date||null,phone:form.phone||null,address:form.address||null,notes:form.student_notes||null};",
+    "student form payload"
+)
+ensure_replace(
+    "<label>اسم الطالب<input required value={form.full_name} onChange={e=>update('full_name',e.target.value)}/></label><label>رقم الهاتف",
+    "<label>اسم الطالب<input required value={form.full_name} onChange={e=>update('full_name',e.target.value)}/></label><label>تاريخ الميلاد<input type=\"date\" value={form.birth_date} onChange={e=>update('birth_date',e.target.value)}/></label><label>رقم الهاتف",
+    "student birth date input"
+)
+ensure_replace(
+    "<label>العنوان<input value={form.address} onChange={e=>update('address',e.target.value)}/></label>{profile.role==='teacher'",
+    "<label>العنوان<input value={form.address} onChange={e=>update('address',e.target.value)}/></label><label className=\"wide\">ملاحظات الطالب<textarea value={form.student_notes} onChange={e=>update('student_notes',e.target.value)}/></label>{profile.role==='teacher'",
+    "student notes input"
+)
+ensure_replace(
+    "full_name:r.full_name||'',phone:r.phone||'',address:r.address||'',name:",
+    "full_name:r.full_name||'',birth_date:r.birth_date||'',phone:r.phone||'',address:r.address||'',student_notes:r.notes||'',name:",
+    "student edit defaults"
+)
+ensure_replace(
+    "const additionalRevision=tab==='memorization'&&!editingId&&form.record_type==='new'&&(form.also_revision===true||form.also_revision==='true')?{...payload,id:crypto.randomUUID(),client_record_id:crypto.randomUUID(),record_type:'revision'}:null;",
+    """const additionalRevision=tab==='memorization'&&!editingId&&form.record_type==='new'&&(form.also_revision===true||form.also_revision==='true')?{...payload,id:crypto.randomUUID(),client_record_id:crypto.randomUUID(),record_type:'revision'}:null;
+   const teacherEnrollmentPayload=tab==='students'&&profile.role==='teacher'&&!editingId?(()=>{if(!form.circle_id)throw new Error('اختر الحلقة التي سيلتحق بها الطالب.');return {id:crypto.randomUUID(),circle_id:form.circle_id,student_id:payload.id,started_on:new Date().toISOString().slice(0,10),status:'active'};})():null;""",
+    "teacher offline enrollment payload"
+)
+ensure_replace(
+    "const canQueueOffline=['students','circles','attendance','memorization_records','evaluations'].includes(config.table)&&!(tab==='students'&&profile.role==='teacher');",
+    "const canQueueOffline=['students','circles','attendance','memorization_records','evaluations'].includes(config.table);",
+    "teacher student offline queue"
+)
+base_enqueue = "await enqueueWrite({ownerId:profile.id,table:config.table,payload});"
+source = source.replace(base_enqueue, base_enqueue + "if(teacherEnrollmentPayload)await enqueueWrite({ownerId:profile.id,table:'circle_enrollments',payload:teacherEnrollmentPayload});")
+ensure_replace(
+    "await supabase.from('circle_enrollments').insert({id:crypto.randomUUID(),circle_id:form.circle_id,student_id:payload.id,started_on:new Date().toISOString().slice(0,10),status:'active'});",
+    "await supabase.from('circle_enrollments').insert(teacherEnrollmentPayload);",
+    "teacher enrollment online insert"
+)
+ensure_replace(
+    "{(canEdit&&tab!=='notifications'||tab==='notifications')&&<th>حالة القراءة</th>}",
+    "{canEdit&&tab!=='notifications'&&<th>إجراءات</th>}{tab==='notifications'&&<th>حالة القراءة</th>}",
+    "table action headers"
+)
+
+offline_file = target.parent / "offlineQueue.ts"
+offline = offline_file.read_text(encoding="utf-8")
+offline = offline.replace("'students' | 'circles' | 'attendance' | 'memorization_records' | 'evaluations';",
+                          "'students' | 'circles' | 'circle_enrollments' | 'attendance' | 'memorization_records' | 'evaluations';")
+offline = offline.replace("const DB_NAME = 'halaqat-offline-v1';\nconst STORE = 'pending-writes';\nconst SNAPSHOTS = 'snapshots';",
+"""const DB_NAME = 'halaqat-offline-v1';
+const STORE = 'pending-writes';
+const SNAPSHOTS = 'snapshots';
+const KEYS = 'encryption-keys';""")
+offline = offline.replace("const request = indexedDB.open(DB_NAME, 2);", "const request = indexedDB.open(DB_NAME, 3);")
+offline = offline.replace("if (!db.objectStoreNames.contains(SNAPSHOTS)) db.createObjectStore(SNAPSHOTS, { keyPath: 'key' });",
+                          "if (!db.objectStoreNames.contains(SNAPSHOTS)) db.createObjectStore(SNAPSHOTS, { keyPath: 'key' });\n      if (!db.objectStoreNames.contains(KEYS)) db.createObjectStore(KEYS, { keyPath: 'id' });")
+if "async function getDeviceKey" not in offline:
+    anchor = "export async function enqueueWrite("
+    helpers = """async function getDeviceKey(db: IDBDatabase): Promise<CryptoKey> {
+  const generated = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(KEYS, 'readwrite');
+    const store = tx.objectStore(KEYS);
+    const req = store.get('device-key');
+    let result: CryptoKey | null = null;
+    req.onsuccess = () => {
+      if (req.result?.key) result = req.result.key as CryptoKey;
+      else { result = generated; store.put({ id: 'device-key', key: generated }); }
+    };
+    tx.oncomplete = () => result ? resolve(result) : reject(new Error('تعذر تهيئة مفتاح التشفير المحلي.'));
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function encryptLocal(db: IDBDatabase, value: unknown) {
+  const key = await getDeviceKey(db);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes);
+  return { iv: Array.from(iv), data: Array.from(new Uint8Array(encrypted)), encrypted: true };
+}
+async function decryptLocal<T>(db: IDBDatabase, value: any): Promise<T> {
+  if (!value?.encrypted) return value as T;
+  const key = await getDeviceKey(db);
+  const clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(value.iv) }, key, new Uint8Array(value.data));
+  return JSON.parse(new TextDecoder().decode(clear)) as T;
+}
+
+"""
+    if anchor not in offline: raise SystemExit("Could not locate offline queue insertion point.")
+    offline = offline.replace(anchor, helpers + anchor, 1)
+offline = offline.replace(
+"""  const row: PendingWrite = {
+    ...item,
+    id: crypto.randomUUID(),
+    createdAt: new Date().toISOString(),
+    attempts: 0,
+  };
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).add(row);""",
+"""  const row: PendingWrite = { ...item, id: crypto.randomUUID(), createdAt: new Date().toISOString(), attempts: 0 };
+  const encryptedPayload = await encryptLocal(db, row.payload);
+  const stored = { id: row.id, ownerId: row.ownerId, table: row.table, payload: encryptedPayload, createdAt: row.createdAt, attempts: 0 };
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).add(stored);""")
+offline = offline.replace(
+"""  db.close();
+  return rows.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}""",
+"""  const decoded: PendingWrite[] = [];
+  for (const row of rows as any[]) decoded.push({ ...row, payload: await decryptLocal<Record<string, unknown>>(db, row.payload) });
+  db.close();
+  return decoded.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}""",1)
+offline = offline.replace(
+"""    tx.objectStore(STORE).put({ ...row, attempts: row.attempts + 1, lastError: error });""",
+"""    const encryptedPayload = await encryptLocal(db, row.payload);
+    tx.objectStore(STORE).put({ id: row.id, ownerId: row.ownerId, table: row.table, payload: encryptedPayload, createdAt: row.createdAt, attempts: row.attempts + 1, lastError: error });""")
+offline = offline.replace(
+"""    const tx = db.transaction(SNAPSHOTS, 'readwrite');
+    tx.objectStore(SNAPSHOTS).put({ key, value, savedAt: new Date().toISOString() });""",
+"""    const tx = db.transaction(SNAPSHOTS, 'readwrite');
+    const encryptedValue = await encryptLocal(db, value);
+    tx.objectStore(SNAPSHOTS).put({ key, value: encryptedValue, savedAt: new Date().toISOString() });""")
+offline = offline.replace(
+"""  db.close();
+  return row?.value ?? null;
+}""",
+"""  const value = row?.value == null ? null : await decryptLocal<T>(db, row.value);
+  db.close();
+  return value;
+}""",1)
+offline_file.write_text(offline,encoding="utf-8")
+
+target.write_text(source,encoding="utf-8")
+vite_env = target.parent / "vite-env.d.ts"
+vite_env.write_text('/// <reference types="vite/client" />\n',encoding="utf-8")
+updated = target.read_text(encoding="utf-8")
+assert updated.count(teacher_effect) == 1
+assert updated.count(read_cell) == 1
+assert "teachers:{table:'profiles'" in updated
+assert "reports:{table:'monthly_guardian_reports'" in updated
+assert "teacherEnrollmentPayload" in updated
+off = offline_file.read_text(encoding="utf-8")
+assert "circle_enrollments" in off and "async function encryptLocal" in off
+print("Verified: deduplicated UI, teacher directory, full student records, monthly reports, offline enrollment, and AES-GCM local storage.")
+
 target.write_text(source,encoding="utf-8")
 vite_env = target.parent / "vite-env.d.ts"
 vite_env.write_text('/// <reference types="vite/client" />\n',encoding="utf-8")
