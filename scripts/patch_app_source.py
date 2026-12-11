@@ -52,7 +52,16 @@ new_delete_button = """{(canManage||profile.role==='teacher'&&['students','atten
 if old_archive_button in source:
     source = source.replace(old_archive_button,new_delete_button,1)
 elif new_delete_button not in source:
-    raise SystemExit("Could not locate archive row action; refusing to publish.")
+    # The source may already have a different delete label or callback signature.
+    callback_at = source.find("remove(r.id")
+    if callback_at < 0:
+        raise SystemExit("Could not locate any row delete callback; refusing to publish.")
+    button_start = source.rfind("<button", 0, callback_at)
+    button_end = source.find("</button>}", callback_at)
+    expression_start = source.rfind("{", 0, button_start)
+    if min(button_start, button_end, expression_start) < 0:
+        raise SystemExit("Could not safely isolate the row delete control.")
+    source = source[:expression_start] + new_delete_button + source[button_end + len("</button>}"):]
 
 replace_once("if(['attendance','memorization','evaluations'].includes(tab)){",
              "if(['students','attendance','memorization','evaluations'].includes(tab)){",
