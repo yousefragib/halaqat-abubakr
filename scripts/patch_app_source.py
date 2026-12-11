@@ -314,15 +314,6 @@ for line in source.splitlines():
         seen_enrollment_payload = True
     clean_lines.append(line)
 source = "\n".join(clean_lines) + "\n"
-offline_lines = []
-seen_keys_decl = False
-for line in offline.splitlines():
-    if line.strip() == "const KEYS = 'encryption-keys';":
-        if seen_keys_decl:
-            continue
-        seen_keys_decl = True
-    offline_lines.append(line)
-offline = "\n".join(offline_lines) + "\n"
 
 def ensure_replace(old, new, label):
     global source
@@ -464,6 +455,15 @@ ensure_replace(
 
 offline_file = target.parent / "offlineQueue.ts"
 offline = offline_file.read_text(encoding="utf-8")
+offline_lines = []
+seen_keys_decl = False
+for line in offline.splitlines():
+    if line.strip() == "const KEYS = 'encryption-keys';":
+        if seen_keys_decl:
+            continue
+        seen_keys_decl = True
+    offline_lines.append(line)
+offline = "\n".join(offline_lines) + "\n"
 offline = offline.replace("'students' | 'circles' | 'attendance' | 'memorization_records' | 'evaluations';",
                           "'students' | 'circles' | 'circle_enrollments' | 'attendance' | 'memorization_records' | 'evaluations';")
 offline = offline.replace("const DB_NAME = 'halaqat-offline-v1';\nconst STORE = 'pending-writes';\nconst SNAPSHOTS = 'snapshots';",
