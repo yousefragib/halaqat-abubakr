@@ -525,6 +525,34 @@ offline = offline.replace(
 }""",1)
 offline_file.write_text(offline,encoding="utf-8")
 
+offline = offline_file.read_text(encoding="utf-8")
+offline = re.sub(r"async function markFailed\(row: PendingWrite, error: string\) \{[\s\S]*?\n\}",
+"""async function markFailed(row: PendingWrite, error: string) {
+  const db = await openDb();
+  const encryptedPayload = await encryptLocal(db, row.payload);
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put({ id: row.id, ownerId: row.ownerId, table: row.table, payload: encryptedPayload, createdAt: row.createdAt, attempts: row.attempts + 1, lastError: error });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}""", offline, count=1)
+offline = re.sub(r"export async function saveSnapshot\(key: string, value: unknown\) \{[\s\S]*?\n\}",
+"""export async function saveSnapshot(key: string, value: unknown) {
+  const db = await openDb();
+  const encryptedValue = await encryptLocal(db, value);
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(SNAPSHOTS, 'readwrite');
+    tx.objectStore(SNAPSHOTS).put({ key, value: encryptedValue, savedAt: new Date().toISOString() });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}""", offline, count=1)
+offline_file.write_text(offline,encoding="utf-8")
+
+
 target.write_text(source,encoding="utf-8")
 vite_env = target.parent / "vite-env.d.ts"
 vite_env.write_text('/// <reference types="vite/client" />\n',encoding="utf-8")
