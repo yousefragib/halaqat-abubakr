@@ -74,7 +74,7 @@ jobs:
           package_file = root / "package.json"
           package = json.loads(package_file.read_text(encoding="utf-8"))
           package.setdefault("overrides", {})["tar"] = "8.0.2"
-          package_file.write_text(json.dumps(package, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          package_file.write_text(json.dumps(package, ensure_ascii=False, indent=2) + chr(10), encoding="utf-8")
           PY
           rm -f halaqat-system-patched.zip
           cd deploy-src
