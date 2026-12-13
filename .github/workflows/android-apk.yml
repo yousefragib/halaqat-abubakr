@@ -23,6 +23,7 @@ permissions:
 
 jobs:
   build-web:
+    if: ${{ !contains(github.event.head_commit.message || '', '[skip ci]') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -47,6 +48,34 @@ jobs:
           base64 -d scripts/offline_first_patch.py.gz.b64 | gzip -dc > /tmp/offline_first_patch.py
           python3 /tmp/offline_first_patch.py deploy-src/halaqat-system
           python3 scripts/add_monthly_reports_ui.py deploy-src/halaqat-system
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+
+          root = Path("deploy-src/halaqat-system")
+          app = root / "src/App.tsx"
+          source = app.read_text(encoding="utf-8")
+          old_brand = "مدرسة أبي بن كعب لتحفيظ القرآن الكريم"
+          new_brand = "حلقات مسجد أبي بكر الصديق"
+          if old_brand in source:
+              source = source.replace(old_brand, new_brand)
+          elif new_brand not in source:
+              raise SystemExit("Expected login brand text was not found; refusing to package.")
+          app.write_text(source, encoding="utf-8")
+
+          sw = root / "public/sw.js"
+          sw_source = sw.read_text(encoding="utf-8")
+          if "halaqat-shell-v2" in sw_source:
+              sw_source = sw_source.replace("halaqat-shell-v2", "halaqat-shell-v3")
+          elif "halaqat-shell-v3" not in sw_source:
+              raise SystemExit("Expected service-worker cache version was not found; refusing to package.")
+          sw.write_text(sw_source, encoding="utf-8")
+
+          package_file = root / "package.json"
+          package = json.loads(package_file.read_text(encoding="utf-8"))
+          package.setdefault("overrides", {})["tar"] = "8.0.2"
+          package_file.write_text(json.dumps(package, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          PY
           rm -f halaqat-system-patched.zip
           cd deploy-src
           zip -qr ../halaqat-system-patched.zip halaqat-system
@@ -69,6 +98,7 @@ jobs:
           npm install
           CORE_VERSION=$(node -p "require('./node_modules/@capacitor/core/package.json').version")
           npm install --no-save "@capacitor/app@^7.0.0"
+          npm audit --audit-level=high
           npm run build
 
       - name: Set up Java for Android
@@ -81,6 +111,7 @@ jobs:
         run: |
           CORE_VERSION=$(node -p "require('./node_modules/@capacitor/core/package.json').version")
           npm install --no-save "@capacitor/android@${CORE_VERSION}" "@capacitor/app@^7.0.0"
+          npm audit --audit-level=high
           if [ ! -d android ]; then
             npx cap add android
           fi
@@ -91,6 +122,17 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
+      - name: Publish verified source archive for Render auto-deploy
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add halaqat-system.zip
+          if git diff --cached --quiet; then
+            echo "The packaged source archive is already current."
+          else
+            git commit -m "Publish verified Halaqat source archive [skip ci]"
+            git push origin HEAD:main
+          fi
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
