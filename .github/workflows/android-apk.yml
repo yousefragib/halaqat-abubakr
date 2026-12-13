@@ -41,13 +41,19 @@ jobs:
           python3 scripts/repair_android.py source deploy-src/halaqat-system
       - name: Apply app fixes and publish updated source archive
         run: |
-          python3 scripts/patch_app_source.py deploy-src/halaqat-system/src/App.tsx
-          python3 scripts/apply_hard_delete.py deploy-src/halaqat-system
-          base64 -d scripts/upgrade_offline_navigation.py.gz.b64 | gzip -dc > /tmp/upgrade_offline_navigation.py
-          python3 /tmp/upgrade_offline_navigation.py deploy-src/halaqat-system
-          base64 -d scripts/offline_first_patch.py.gz.b64 | gzip -dc > /tmp/offline_first_patch.py
-          python3 /tmp/offline_first_patch.py deploy-src/halaqat-system
-          python3 scripts/add_monthly_reports_ui.py deploy-src/halaqat-system
+          APP=deploy-src/halaqat-system/src/App.tsx
+          OFFLINE=deploy-src/halaqat-system/src/offlineQueue.ts
+          if grep -Fq "reports:{table:'monthly_guardian_reports'" "$APP" && grep -Fq "notification_deliveries" "$APP" && grep -Fq "encryptLocal" "$OFFLINE"; then
+            echo "Source already includes the reviewed UI and offline patches; skipping legacy transforms."
+          else
+            python3 scripts/patch_app_source.py "$APP"
+            python3 scripts/apply_hard_delete.py deploy-src/halaqat-system
+            base64 -d scripts/upgrade_offline_navigation.py.gz.b64 | gzip -dc > /tmp/upgrade_offline_navigation.py
+            python3 /tmp/upgrade_offline_navigation.py deploy-src/halaqat-system
+            base64 -d scripts/offline_first_patch.py.gz.b64 | gzip -dc > /tmp/offline_first_patch.py
+            python3 /tmp/offline_first_patch.py deploy-src/halaqat-system
+            python3 scripts/add_monthly_reports_ui.py deploy-src/halaqat-system
+          fi
           python3 - <<'PY'
           from pathlib import Path
           import json
