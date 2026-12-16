@@ -27,33 +27,174 @@ create type public.memorization_type as enum ('new', 'revision');
 
 create type public.record_status as enum ('active', 'inactive');
 
-create table public.attendance (\n  id uuid default gen_random_uuid() not null,\n  circle_id uuid not null,\n  student_id uuid not null,\n  attendance_date date default CURRENT_DATE not null,\n  status attendance_status not null,\n  note text,\n  recorded_by uuid,\n  created_at timestamp with time zone default now() not null,\n  client_record_id uuid\n);
+create table public.attendance (
+  id uuid default gen_random_uuid() not null,
+  circle_id uuid not null,
+  student_id uuid not null,
+  attendance_date date default CURRENT_DATE not null,
+  status attendance_status not null,
+  note text,
+  recorded_by uuid,
+  created_at timestamp with time zone default now() not null,
+  client_record_id uuid
+);
 
-create table public.circle_enrollments (\n  id uuid default gen_random_uuid() not null,\n  circle_id uuid not null,\n  student_id uuid not null,\n  started_on date default CURRENT_DATE not null,\n  ended_on date,\n  status record_status default 'active'::record_status not null,\n  created_at timestamp with time zone default now() not null\n);
+create table public.circle_enrollments (
+  id uuid default gen_random_uuid() not null,
+  circle_id uuid not null,
+  student_id uuid not null,
+  started_on date default CURRENT_DATE not null,
+  ended_on date,
+  status record_status default 'active'::record_status not null,
+  created_at timestamp with time zone default now() not null
+);
 
-create table public.circles (\n  id uuid default gen_random_uuid() not null,\n  name text not null,\n  description text,\n  teacher_id uuid,\n  location text,\n  capacity integer,\n  status record_status default 'active'::record_status not null,\n  created_at timestamp with time zone default now() not null,\n  updated_at timestamp with time zone default now() not null,\n  archived_at timestamp with time zone,\n  archived_by uuid\n);
+create table public.circles (
+  id uuid default gen_random_uuid() not null,
+  name text not null,
+  description text,
+  teacher_id uuid,
+  location text,
+  capacity integer,
+  status record_status default 'active'::record_status not null,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null,
+  archived_at timestamp with time zone,
+  archived_by uuid
+);
 
-create table public.evaluations (\n  id uuid default gen_random_uuid() not null,\n  student_id uuid not null,\n  circle_id uuid not null,\n  evaluation_date date default CURRENT_DATE not null,\n  memorization_score numeric(5,2),\n  revision_score numeric(5,2),\n  conduct_score numeric(5,2),\n  general_note text,\n  recorded_by uuid,\n  created_at timestamp with time zone default now() not null,\n  client_record_id uuid\n);
+create table public.evaluations (
+  id uuid default gen_random_uuid() not null,
+  student_id uuid not null,
+  circle_id uuid not null,
+  evaluation_date date default CURRENT_DATE not null,
+  memorization_score numeric(5,2),
+  revision_score numeric(5,2),
+  conduct_score numeric(5,2),
+  general_note text,
+  recorded_by uuid,
+  created_at timestamp with time zone default now() not null,
+  client_record_id uuid
+);
 
-create table public.guardian_demo_assignments (\n  account_key text not null,\n  student_id uuid not null,\n  created_at timestamp with time zone default now() not null\n);
+create table public.guardian_demo_assignments (
+  account_key text not null,
+  student_id uuid not null,
+  created_at timestamp with time zone default now() not null
+);
 
-create table public.guardian_students (\n  guardian_id uuid not null,\n  student_id uuid not null,\n  relationship text,\n  is_primary boolean default false not null,\n  created_at timestamp with time zone default now() not null\n);
+create table public.guardian_students (
+  guardian_id uuid not null,
+  student_id uuid not null,
+  relationship text,
+  is_primary boolean default false not null,
+  created_at timestamp with time zone default now() not null
+);
 
-create table public.login_code_attempts (\n  id bigint generated always as identity not null,\n  code_hash text not null,\n  ip_hash text not null,\n  attempted_at timestamp with time zone default now() not null\n);
+create table public.login_code_attempts (
+  id bigint generated always as identity not null,
+  code_hash text not null,
+  ip_hash text not null,
+  attempted_at timestamp with time zone default now() not null
+);
 
-create table public.login_codes (\n  code_hash text not null,\n  account_key text not null,\n  full_name text not null,\n  role app_role not null,\n  auth_user_id uuid,\n  is_active boolean default true not null,\n  created_at timestamp with time zone default now() not null,\n  last_used_at timestamp with time zone,\n  assigned_circle_id uuid\n);
+create table public.login_codes (
+  code_hash text not null,
+  account_key text not null,
+  full_name text not null,
+  role app_role not null,
+  auth_user_id uuid,
+  is_active boolean default true not null,
+  created_at timestamp with time zone default now() not null,
+  last_used_at timestamp with time zone,
+  assigned_circle_id uuid
+);
 
-create table public.memorization_records (\n  id uuid default gen_random_uuid() not null,\n  student_id uuid not null,\n  circle_id uuid not null,\n  record_date date default CURRENT_DATE not null,\n  record_type memorization_type not null,\n  surah_name text not null,\n  from_ayah integer,\n  to_ayah integer,\n  pages_count numeric(5,2),\n  grade numeric(5,2),\n  notes text,\n  recorded_by uuid,\n  created_at timestamp with time zone default now() not null,\n  client_record_id uuid\n);
+create table public.memorization_records (
+  id uuid default gen_random_uuid() not null,
+  student_id uuid not null,
+  circle_id uuid not null,
+  record_date date default CURRENT_DATE not null,
+  record_type memorization_type not null,
+  surah_name text not null,
+  from_ayah integer,
+  to_ayah integer,
+  pages_count numeric(5,2),
+  grade numeric(5,2),
+  notes text,
+  recorded_by uuid,
+  created_at timestamp with time zone default now() not null,
+  client_record_id uuid
+);
 
-create table public.monthly_guardian_reports (\n  id uuid default gen_random_uuid() not null,\n  guardian_id uuid not null,\n  student_id uuid not null,\n  report_month date not null,\n  summary jsonb default '{}'::jsonb not null,\n  generated_at timestamp with time zone default now() not null,\n  created_at timestamp with time zone default now() not null\n);
+create table public.monthly_guardian_reports (
+  id uuid default gen_random_uuid() not null,
+  guardian_id uuid not null,
+  student_id uuid not null,
+  report_month date not null,
+  summary jsonb default '{}'::jsonb not null,
+  generated_at timestamp with time zone default now() not null,
+  created_at timestamp with time zone default now() not null
+);
 
-create table public.notification_deliveries (\n  id uuid default gen_random_uuid() not null,\n  notification_id uuid not null,\n  recipient_id uuid not null,\n  channel text not null,\n  recipient_phone text,\n  status text default 'queued'::text not null,\n  provider text,\n  provider_message_id text,\n  attempts integer default 0 not null,\n  last_error text,\n  queued_at timestamp with time zone default now() not null,\n  sent_at timestamp with time zone,\n  delivered_at timestamp with time zone,\n  read_at timestamp with time zone,\n  failed_at timestamp with time zone,\n  created_at timestamp with time zone default now() not null,\n  updated_at timestamp with time zone default now() not null\n);
+create table public.notification_deliveries (
+  id uuid default gen_random_uuid() not null,
+  notification_id uuid not null,
+  recipient_id uuid not null,
+  channel text not null,
+  recipient_phone text,
+  status text default 'queued'::text not null,
+  provider text,
+  provider_message_id text,
+  attempts integer default 0 not null,
+  last_error text,
+  queued_at timestamp with time zone default now() not null,
+  sent_at timestamp with time zone,
+  delivered_at timestamp with time zone,
+  read_at timestamp with time zone,
+  failed_at timestamp with time zone,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null
+);
 
-create table public.notifications (\n  id uuid default gen_random_uuid() not null,\n  recipient_id uuid not null,\n  title text not null,\n  body text not null,\n  category text default 'general'::text not null,\n  related_student_id uuid,\n  read_at timestamp with time zone,\n  created_at timestamp with time zone default now() not null,\n  priority text default 'normal'::text not null,\n  channel text default 'in_app'::text not null\n);
+create table public.notifications (
+  id uuid default gen_random_uuid() not null,
+  recipient_id uuid not null,
+  title text not null,
+  body text not null,
+  category text default 'general'::text not null,
+  related_student_id uuid,
+  read_at timestamp with time zone,
+  created_at timestamp with time zone default now() not null,
+  priority text default 'normal'::text not null,
+  channel text default 'in_app'::text not null
+);
 
-create table public.profiles (\n  id uuid not null,\n  full_name text not null,\n  phone text,\n  role app_role default 'guardian'::app_role not null,\n  status record_status default 'active'::record_status not null,\n  created_at timestamp with time zone default now() not null,\n  updated_at timestamp with time zone default now() not null,\n  whatsapp_opt_in boolean default false not null,\n  whatsapp_opt_in_at timestamp with time zone\n);
+create table public.profiles (
+  id uuid not null,
+  full_name text not null,
+  phone text,
+  role app_role default 'guardian'::app_role not null,
+  status record_status default 'active'::record_status not null,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null,
+  whatsapp_opt_in boolean default false not null,
+  whatsapp_opt_in_at timestamp with time zone
+);
 
-create table public.students (\n  id uuid default gen_random_uuid() not null,\n  full_name text not null,\n  birth_date date,\n  phone text,\n  address text,\n  notes text,\n  status record_status default 'active'::record_status not null,\n  created_at timestamp with time zone default now() not null,\n  updated_at timestamp with time zone default now() not null,\n  archived_at timestamp with time zone,\n  archived_by uuid\n);
+create table public.students (
+  id uuid default gen_random_uuid() not null,
+  full_name text not null,
+  birth_date date,
+  phone text,
+  address text,
+  notes text,
+  status record_status default 'active'::record_status not null,
+  created_at timestamp with time zone default now() not null,
+  updated_at timestamp with time zone default now() not null,
+  archived_at timestamp with time zone,
+  archived_by uuid
+);
 
 alter table public.attendance add constraint attendance_circle_id_fkey FOREIGN KEY (circle_id) REFERENCES circles(id) ON DELETE CASCADE;
 
