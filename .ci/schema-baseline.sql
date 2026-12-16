@@ -1,6 +1,7 @@
 -- Schema-only test snapshot derived from production catalog on 2026-12-16.
+-- Contains schema, constraints, functions, RLS policies and grants only.
 -- No table rows, account IDs, login codes, passwords, or student data are included.
--- The admin-email bootstrap branch is deliberately disabled in this public test snapshot.
+-- Admin-email bootstrap branch is deliberately disabled in this public test snapshot.
 
 create schema if not exists private;
 
@@ -3936,19 +3937,19 @@ grant USAGE on sequence public.login_code_attempts_id_seq to postgres;
 
 grant USAGE on sequence public.login_code_attempts_id_seq to service_role;
 
-grant execute on function private.can_access_student(_student_id uuid) to authenticated;
+grant execute on function private.can_access_student(uuid) to authenticated;
 
-grant execute on function private.can_manage_circle(_circle_id uuid) to authenticated;
+grant execute on function private.can_manage_circle(uuid) to authenticated;
 
-grant execute on function private.guardian_has_circle(_circle_id uuid) to authenticated;
+grant execute on function private.guardian_has_circle(uuid) to authenticated;
 
-grant execute on function private.has_any_role(_roles app_role[]) to authenticated;
+grant execute on function private.has_any_role(app_role[]) to authenticated;
 
-grant execute on function private.teacher_has_student_in_circle(_student_id uuid, _circle_id uuid) to authenticated;
+grant execute on function private.teacher_has_student_in_circle(uuid, uuid) to authenticated;
 
-grant execute on function public.generate_monthly_guardian_reports(p_month date) to authenticated;
+grant execute on function public.generate_monthly_guardian_reports(date) to authenticated;
 
-grant execute on function public.generate_monthly_guardian_reports(p_month date) to service_role;
+grant execute on function public.generate_monthly_guardian_reports(date) to service_role;
 
 grant execute on function public.handle_new_user() to service_role;
 
