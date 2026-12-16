@@ -1,0 +1,60 @@
+name: Verify published web package
+
+on:
+  push:
+    branches:
+      - ci/free-validation
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Install and build (no deployment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract packaged application
+        shell: bash
+        run: |
+          test -s halaqat-system.zip
+          unzip -q halaqat-system.zip -d deploy-src
+          test -f deploy-src/halaqat-system/package.json
+          test -f deploy-src/halaqat-system/src/main.tsx
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: deploy-src/halaqat-system/package.json
+
+      - name: Install dependencies
+        working-directory: deploy-src/halaqat-system
+        run: npm install --no-audit --no-fund
+
+      - name: Run available unit tests
+        working-directory: deploy-src/halaqat-system
+        run: npm test --if-present
+
+      - name: Build production web bundle
+        working-directory: deploy-src/halaqat-system
+        run: npm run build
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: halaqat-web-dist
+          path: deploy-src/halaqat-system/dist/
+          if-no-files-found: error
+          retention-days: 7
