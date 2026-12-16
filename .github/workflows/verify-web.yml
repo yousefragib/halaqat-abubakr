@@ -1,4 +1,4 @@
-name: Verify published web package
+name: Verify published web package and database security
 
 on:
   push:
@@ -58,3 +58,50 @@ jobs:
           path: deploy-src/halaqat-system/dist/
           if-no-files-found: error
           retention-days: 7
+
+  database-rls:
+    name: Phase 2 RLS and database integration tests (isolated)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Prepare disposable local database
+        shell: bash
+        run: |
+          mkdir -p supabase/migrations supabase/tests
+          cp .ci/supabase-config.toml supabase/config.toml
+          cp .ci/schema-baseline.sql supabase/migrations/20261208000000_schema_baseline.sql
+          cp .ci/phase2-rls.test.sql supabase/tests/phase2_rls.test.sql
+          test -s .ci/phase2-role-hardening.sql
+          ! grep -Eq 'supabase\\.co|fqwrdncemfgyihelmaag|SUPABASE_ACCESS_TOKEN|SUPABASE_DB_PASSWORD' .ci/phase2-role-hardening.sql
+
+      - name: Start isolated Supabase stack
+        run: supabase start
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Apply Phase 2 hardening to disposable database only
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql --set ON_ERROR_STOP=1 \
+            --host 127.0.0.1 --port 54322 \
+            --username postgres --dbname postgres \
+            --file .ci/phase2-role-hardening.sql
+
+      - name: Run RLS integration tests with synthetic users
+        run: supabase test db --local
+
+      - name: Stop disposable Supabase stack
+        if: always()
+        run: supabase stop --no-backup
