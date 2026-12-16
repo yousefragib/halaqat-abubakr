@@ -1,0 +1,45 @@
+name: Phase 2 SQL validation (isolated PostgreSQL)
+
+on:
+  push:
+    branches: [phase2-validation-2026-12-16]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  phase2-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: phase2_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d phase2_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: phase2_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Create isolated schema fixture
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/phase2-bootstrap.sql
+      - name: Apply the reviewed Phase 2 SQL to ephemeral PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/review/phase2_role_hardening.sql
+      - name: Assert RLS, teacher RPC scope, and activity identity behavior
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres/phase2-assertions.sql
