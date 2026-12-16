@@ -1,7 +1,7 @@
--- Schema-only test snapshot derived from production catalog on 2026-12-16.
--- Contains schema, constraints, functions, RLS policies and grants only.
--- No table rows, account IDs, login codes, passwords, or student data are included.
--- Admin-email bootstrap branch is deliberately disabled in this public test snapshot.
+-- Schema-only snapshot from production catalog (2026-12-16).
+-- Contains schema, constraints, functions, RLS, triggers and grants only.
+-- No production rows, account IDs, login codes, passwords or student data.
+-- The personal-email admin bootstrap branch is disabled in this public test fixture.
 
 create schema if not exists private;
 
@@ -27,8 +27,7 @@ create type public.memorization_type as enum ('new', 'revision');
 
 create type public.record_status as enum ('active', 'inactive');
 
-create table public.attendance (
-  id uuid default gen_random_uuid() not null,
+create table public.attendance (  id uuid default gen_random_uuid() not null,
   circle_id uuid not null,
   student_id uuid not null,
   attendance_date date default CURRENT_DATE not null,
@@ -36,21 +35,17 @@ create table public.attendance (
   note text,
   recorded_by uuid,
   created_at timestamp with time zone default now() not null,
-  client_record_id uuid
-);
+  client_record_id uuid);
 
-create table public.circle_enrollments (
-  id uuid default gen_random_uuid() not null,
+create table public.circle_enrollments (  id uuid default gen_random_uuid() not null,
   circle_id uuid not null,
   student_id uuid not null,
   started_on date default CURRENT_DATE not null,
   ended_on date,
   status record_status default 'active'::record_status not null,
-  created_at timestamp with time zone default now() not null
-);
+  created_at timestamp with time zone default now() not null);
 
-create table public.circles (
-  id uuid default gen_random_uuid() not null,
+create table public.circles (  id uuid default gen_random_uuid() not null,
   name text not null,
   description text,
   teacher_id uuid,
@@ -60,11 +55,9 @@ create table public.circles (
   created_at timestamp with time zone default now() not null,
   updated_at timestamp with time zone default now() not null,
   archived_at timestamp with time zone,
-  archived_by uuid
-);
+  archived_by uuid);
 
-create table public.evaluations (
-  id uuid default gen_random_uuid() not null,
+create table public.evaluations (  id uuid default gen_random_uuid() not null,
   student_id uuid not null,
   circle_id uuid not null,
   evaluation_date date default CURRENT_DATE not null,
@@ -74,32 +67,24 @@ create table public.evaluations (
   general_note text,
   recorded_by uuid,
   created_at timestamp with time zone default now() not null,
-  client_record_id uuid
-);
+  client_record_id uuid);
 
-create table public.guardian_demo_assignments (
-  account_key text not null,
+create table public.guardian_demo_assignments (  account_key text not null,
   student_id uuid not null,
-  created_at timestamp with time zone default now() not null
-);
+  created_at timestamp with time zone default now() not null);
 
-create table public.guardian_students (
-  guardian_id uuid not null,
+create table public.guardian_students (  guardian_id uuid not null,
   student_id uuid not null,
   relationship text,
   is_primary boolean default false not null,
-  created_at timestamp with time zone default now() not null
-);
+  created_at timestamp with time zone default now() not null);
 
-create table public.login_code_attempts (
-  id bigint generated always as identity not null,
+create table public.login_code_attempts (  id bigint generated always as identity not null,
   code_hash text not null,
   ip_hash text not null,
-  attempted_at timestamp with time zone default now() not null
-);
+  attempted_at timestamp with time zone default now() not null);
 
-create table public.login_codes (
-  code_hash text not null,
+create table public.login_codes (  code_hash text not null,
   account_key text not null,
   full_name text not null,
   role app_role not null,
@@ -107,11 +92,9 @@ create table public.login_codes (
   is_active boolean default true not null,
   created_at timestamp with time zone default now() not null,
   last_used_at timestamp with time zone,
-  assigned_circle_id uuid
-);
+  assigned_circle_id uuid);
 
-create table public.memorization_records (
-  id uuid default gen_random_uuid() not null,
+create table public.memorization_records (  id uuid default gen_random_uuid() not null,
   student_id uuid not null,
   circle_id uuid not null,
   record_date date default CURRENT_DATE not null,
@@ -124,21 +107,17 @@ create table public.memorization_records (
   notes text,
   recorded_by uuid,
   created_at timestamp with time zone default now() not null,
-  client_record_id uuid
-);
+  client_record_id uuid);
 
-create table public.monthly_guardian_reports (
-  id uuid default gen_random_uuid() not null,
+create table public.monthly_guardian_reports (  id uuid default gen_random_uuid() not null,
   guardian_id uuid not null,
   student_id uuid not null,
   report_month date not null,
   summary jsonb default '{}'::jsonb not null,
   generated_at timestamp with time zone default now() not null,
-  created_at timestamp with time zone default now() not null
-);
+  created_at timestamp with time zone default now() not null);
 
-create table public.notification_deliveries (
-  id uuid default gen_random_uuid() not null,
+create table public.notification_deliveries (  id uuid default gen_random_uuid() not null,
   notification_id uuid not null,
   recipient_id uuid not null,
   channel text not null,
@@ -154,11 +133,9 @@ create table public.notification_deliveries (
   read_at timestamp with time zone,
   failed_at timestamp with time zone,
   created_at timestamp with time zone default now() not null,
-  updated_at timestamp with time zone default now() not null
-);
+  updated_at timestamp with time zone default now() not null);
 
-create table public.notifications (
-  id uuid default gen_random_uuid() not null,
+create table public.notifications (  id uuid default gen_random_uuid() not null,
   recipient_id uuid not null,
   title text not null,
   body text not null,
@@ -167,11 +144,9 @@ create table public.notifications (
   read_at timestamp with time zone,
   created_at timestamp with time zone default now() not null,
   priority text default 'normal'::text not null,
-  channel text default 'in_app'::text not null
-);
+  channel text default 'in_app'::text not null);
 
-create table public.profiles (
-  id uuid not null,
+create table public.profiles (  id uuid not null,
   full_name text not null,
   phone text,
   role app_role default 'guardian'::app_role not null,
@@ -179,11 +154,9 @@ create table public.profiles (
   created_at timestamp with time zone default now() not null,
   updated_at timestamp with time zone default now() not null,
   whatsapp_opt_in boolean default false not null,
-  whatsapp_opt_in_at timestamp with time zone
-);
+  whatsapp_opt_in_at timestamp with time zone);
 
-create table public.students (
-  id uuid default gen_random_uuid() not null,
+create table public.students (  id uuid default gen_random_uuid() not null,
   full_name text not null,
   birth_date date,
   phone text,
@@ -193,84 +166,67 @@ create table public.students (
   created_at timestamp with time zone default now() not null,
   updated_at timestamp with time zone default now() not null,
   archived_at timestamp with time zone,
-  archived_by uuid
-);
+  archived_by uuid);
 
-alter table public.attendance add constraint attendance_circle_id_fkey FOREIGN KEY (circle_id) REFERENCES circles(id) ON DELETE CASCADE;
+alter table public.attendance add constraint attendance_pkey PRIMARY KEY (id);
+
+alter table public.circle_enrollments add constraint circle_enrollments_pkey PRIMARY KEY (id);
+
+alter table public.circles add constraint circles_pkey PRIMARY KEY (id);
+
+alter table public.evaluations add constraint evaluations_pkey PRIMARY KEY (id);
+
+alter table public.guardian_demo_assignments add constraint guardian_demo_assignments_pkey PRIMARY KEY (account_key);
+
+alter table public.guardian_students add constraint guardian_students_pkey PRIMARY KEY (guardian_id, student_id);
+
+alter table public.login_code_attempts add constraint login_code_attempts_pkey PRIMARY KEY (id);
+
+alter table public.login_codes add constraint login_codes_pkey PRIMARY KEY (code_hash);
+
+alter table public.memorization_records add constraint memorization_records_pkey PRIMARY KEY (id);
+
+alter table public.monthly_guardian_reports add constraint monthly_guardian_reports_pkey PRIMARY KEY (id);
+
+alter table public.notification_deliveries add constraint notification_deliveries_pkey PRIMARY KEY (id);
+
+alter table public.notifications add constraint notifications_pkey PRIMARY KEY (id);
+
+alter table public.profiles add constraint profiles_pkey PRIMARY KEY (id);
+
+alter table public.students add constraint students_pkey PRIMARY KEY (id);
 
 alter table public.attendance add constraint attendance_circle_id_student_id_attendance_date_key UNIQUE (circle_id, student_id, attendance_date);
 
 alter table public.attendance add constraint attendance_client_record_id_key UNIQUE (client_record_id);
 
-alter table public.attendance add constraint attendance_pkey PRIMARY KEY (id);
+alter table public.evaluations add constraint evaluations_client_record_id_key UNIQUE (client_record_id);
 
-alter table public.attendance add constraint attendance_recorded_by_fkey FOREIGN KEY (recorded_by) REFERENCES profiles(id) ON DELETE SET NULL;
+alter table public.guardian_demo_assignments add constraint guardian_demo_assignments_student_id_key UNIQUE (student_id);
 
-alter table public.attendance add constraint attendance_student_id_fkey FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE;
+alter table public.login_codes add constraint login_codes_account_key_key UNIQUE (account_key);
+
+alter table public.login_codes add constraint login_codes_auth_user_id_key UNIQUE (auth_user_id);
+
+alter table public.memorization_records add constraint memorization_records_client_record_id_key UNIQUE (client_record_id);
+
+alter table public.monthly_guardian_reports add constraint monthly_guardian_reports_guardian_id_student_id_report_mont_key UNIQUE (guardian_id, student_id, report_month);
+
+alter table public.notification_deliveries add constraint notification_deliveries_notification_id_recipient_id_channe_key UNIQUE (notification_id, recipient_id, channel);
 
 alter table public.circle_enrollments add constraint circle_enrollments_check CHECK (ended_on IS NULL OR ended_on >= started_on);
 
-alter table public.circle_enrollments add constraint circle_enrollments_circle_id_fkey FOREIGN KEY (circle_id) REFERENCES circles(id) ON DELETE CASCADE;
-
-alter table public.circle_enrollments add constraint circle_enrollments_pkey PRIMARY KEY (id);
-
-alter table public.circle_enrollments add constraint circle_enrollments_student_id_fkey FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE;
-
-alter table public.circles add constraint circles_archived_by_fkey FOREIGN KEY (archived_by) REFERENCES profiles(id) ON DELETE SET NULL;
-
 alter table public.circles add constraint circles_capacity_check CHECK (capacity IS NULL OR capacity > 0);
-
-alter table public.circles add constraint circles_pkey PRIMARY KEY (id);
-
-alter table public.circles add constraint circles_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES profiles(id) ON DELETE SET NULL;
-
-alter table public.evaluations add constraint evaluations_circle_id_fkey FOREIGN KEY (circle_id) REFERENCES circles(id) ON DELETE CASCADE;
-
-alter table public.evaluations add constraint evaluations_client_record_id_key UNIQUE (client_record_id);
 
 alter table public.evaluations add constraint evaluations_conduct_score_check CHECK (conduct_score IS NULL OR conduct_score >= 0::numeric AND conduct_score <= 100::numeric);
 
 alter table public.evaluations add constraint evaluations_memorization_score_check CHECK (memorization_score IS NULL OR memorization_score >= 0::numeric AND memorization_score <= 100::numeric);
 
-alter table public.evaluations add constraint evaluations_pkey PRIMARY KEY (id);
-
-alter table public.evaluations add constraint evaluations_recorded_by_fkey FOREIGN KEY (recorded_by) REFERENCES profiles(id) ON DELETE SET NULL;
-
 alter table public.evaluations add constraint evaluations_revision_score_check CHECK (revision_score IS NULL OR revision_score >= 0::numeric AND revision_score <= 100::numeric);
-
-alter table public.evaluations add constraint evaluations_student_id_fkey FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE;
-
-alter table public.guardian_demo_assignments add constraint guardian_demo_assignments_pkey PRIMARY KEY (account_key);
-
-alter table public.guardian_demo_assignments add constraint guardian_demo_assignments_student_id_fkey FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE;
-
-alter table public.guardian_demo_assignments add constraint guardian_demo_assignments_student_id_key UNIQUE (student_id);
-
-alter table public.guardian_students add constraint guardian_students_guardian_id_fkey FOREIGN KEY (guardian_id) REFERENCES profiles(id) ON DELETE CASCADE;
-
-alter table public.guardian_students add constraint guardian_students_pkey PRIMARY KEY (guardian_id, student_id);
-
-alter table public.guardian_students add constraint guardian_students_student_id_fkey FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE;
-
-alter table public.login_code_attempts add constraint login_code_attempts_pkey PRIMARY KEY (id);
-
-alter table public.login_codes add constraint login_codes_account_key_key UNIQUE (account_key);
-
-alter table public.login_codes add constraint login_codes_assigned_circle_id_fkey FOREIGN KEY (assigned_circle_id) REFERENCES circles(id) ON DELETE SET NULL;
-
-alter table public.login_codes add constraint login_codes_auth_user_id_fkey FOREIGN KEY (auth_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
-
-alter table public.login_codes add constraint login_codes_auth_user_id_key UNIQUE (auth_user_id);
-
-alter table public.login_codes add constraint login_codes_pkey PRIMARY KEY (code_hash);
 
 alter table public.login_codes add constraint login_codes_role_check CHECK (role = ANY (ARRAY['admin'::app_role, 'supervisor'::app_role, 'teacher'::app_role, 'guardian'::app_role]));
 
 alter table public.memorization_records add constraint memorization_records_check CHECK (from_ayah IS NULL OR to_ayah IS NULL OR to_ayah >= from_ayah);
-
-alter table public.memorization_records add constraint memorization_records_circle_id_fkey FOREIGN KEY (circle_id) REFERENCES circles(id) ON DELETE CASCADE;
-
-alter table public.memorization_records add constraint memorization_records_client_record_id_key UNIQUE (client_record_id);
 
 alter table public.memorization_records add constraint memorization_records_from_ayah_check CHECK (from_ayah IS NULL OR from_ayah > 0);
 
@@ -278,41 +234,61 @@ alter table public.memorization_records add constraint memorization_records_grad
 
 alter table public.memorization_records add constraint memorization_records_pages_count_check CHECK (pages_count IS NULL OR pages_count > 0::numeric);
 
-alter table public.memorization_records add constraint memorization_records_pkey PRIMARY KEY (id);
-
-alter table public.memorization_records add constraint memorization_records_recorded_by_fkey FOREIGN KEY (recorded_by) REFERENCES profiles(id) ON DELETE SET NULL;
-
-alter table public.memorization_records add constraint memorization_records_student_id_fkey FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE;
-
 alter table public.memorization_records add constraint memorization_records_to_ayah_check CHECK (to_ayah IS NULL OR to_ayah > 0);
-
-alter table public.monthly_guardian_reports add constraint monthly_guardian_reports_guardian_id_fkey FOREIGN KEY (guardian_id) REFERENCES profiles(id) ON DELETE CASCADE;
-
-alter table public.monthly_guardian_reports add constraint monthly_guardian_reports_guardian_id_student_id_report_mont_key UNIQUE (guardian_id, student_id, report_month);
-
-alter table public.monthly_guardian_reports add constraint monthly_guardian_reports_pkey PRIMARY KEY (id);
-
-alter table public.monthly_guardian_reports add constraint monthly_guardian_reports_student_id_fkey FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE;
 
 alter table public.notification_deliveries add constraint notification_deliveries_attempts_check CHECK (attempts >= 0);
 
 alter table public.notification_deliveries add constraint notification_deliveries_channel_check CHECK (channel = ANY (ARRAY['in_app'::text, 'whatsapp'::text]));
 
-alter table public.notification_deliveries add constraint notification_deliveries_notification_id_fkey FOREIGN KEY (notification_id) REFERENCES notifications(id) ON DELETE CASCADE;
-
-alter table public.notification_deliveries add constraint notification_deliveries_notification_id_recipient_id_channe_key UNIQUE (notification_id, recipient_id, channel);
-
-alter table public.notification_deliveries add constraint notification_deliveries_pkey PRIMARY KEY (id);
-
-alter table public.notification_deliveries add constraint notification_deliveries_recipient_id_fkey FOREIGN KEY (recipient_id) REFERENCES profiles(id) ON DELETE CASCADE;
-
 alter table public.notification_deliveries add constraint notification_deliveries_status_check CHECK (status = ANY (ARRAY['queued'::text, 'sent'::text, 'delivered'::text, 'read'::text, 'failed'::text, 'skipped'::text]));
 
 alter table public.notifications add constraint notifications_channel_check CHECK (channel = ANY (ARRAY['in_app'::text, 'whatsapp'::text, 'both'::text]));
 
-alter table public.notifications add constraint notifications_pkey PRIMARY KEY (id);
-
 alter table public.notifications add constraint notifications_priority_check CHECK (priority = ANY (ARRAY['low'::text, 'normal'::text, 'high'::text, 'urgent'::text]));
+
+alter table public.attendance add constraint attendance_circle_id_fkey FOREIGN KEY (circle_id) REFERENCES circles(id) ON DELETE CASCADE;
+
+alter table public.attendance add constraint attendance_recorded_by_fkey FOREIGN KEY (recorded_by) REFERENCES profiles(id) ON DELETE SET NULL;
+
+alter table public.attendance add constraint attendance_student_id_fkey FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE;
+
+alter table public.circle_enrollments add constraint circle_enrollments_circle_id_fkey FOREIGN KEY (circle_id) REFERENCES circles(id) ON DELETE CASCADE;
+
+alter table public.circle_enrollments add constraint circle_enrollments_student_id_fkey FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE;
+
+alter table public.circles add constraint circles_archived_by_fkey FOREIGN KEY (archived_by) REFERENCES profiles(id) ON DELETE SET NULL;
+
+alter table public.circles add constraint circles_teacher_id_fkey FOREIGN KEY (teacher_id) REFERENCES profiles(id) ON DELETE SET NULL;
+
+alter table public.evaluations add constraint evaluations_circle_id_fkey FOREIGN KEY (circle_id) REFERENCES circles(id) ON DELETE CASCADE;
+
+alter table public.evaluations add constraint evaluations_recorded_by_fkey FOREIGN KEY (recorded_by) REFERENCES profiles(id) ON DELETE SET NULL;
+
+alter table public.evaluations add constraint evaluations_student_id_fkey FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE;
+
+alter table public.guardian_demo_assignments add constraint guardian_demo_assignments_student_id_fkey FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE;
+
+alter table public.guardian_students add constraint guardian_students_guardian_id_fkey FOREIGN KEY (guardian_id) REFERENCES profiles(id) ON DELETE CASCADE;
+
+alter table public.guardian_students add constraint guardian_students_student_id_fkey FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE;
+
+alter table public.login_codes add constraint login_codes_assigned_circle_id_fkey FOREIGN KEY (assigned_circle_id) REFERENCES circles(id) ON DELETE SET NULL;
+
+alter table public.login_codes add constraint login_codes_auth_user_id_fkey FOREIGN KEY (auth_user_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+alter table public.memorization_records add constraint memorization_records_circle_id_fkey FOREIGN KEY (circle_id) REFERENCES circles(id) ON DELETE CASCADE;
+
+alter table public.memorization_records add constraint memorization_records_recorded_by_fkey FOREIGN KEY (recorded_by) REFERENCES profiles(id) ON DELETE SET NULL;
+
+alter table public.memorization_records add constraint memorization_records_student_id_fkey FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE;
+
+alter table public.monthly_guardian_reports add constraint monthly_guardian_reports_guardian_id_fkey FOREIGN KEY (guardian_id) REFERENCES profiles(id) ON DELETE CASCADE;
+
+alter table public.monthly_guardian_reports add constraint monthly_guardian_reports_student_id_fkey FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE;
+
+alter table public.notification_deliveries add constraint notification_deliveries_notification_id_fkey FOREIGN KEY (notification_id) REFERENCES notifications(id) ON DELETE CASCADE;
+
+alter table public.notification_deliveries add constraint notification_deliveries_recipient_id_fkey FOREIGN KEY (recipient_id) REFERENCES profiles(id) ON DELETE CASCADE;
 
 alter table public.notifications add constraint notifications_recipient_id_fkey FOREIGN KEY (recipient_id) REFERENCES profiles(id) ON DELETE CASCADE;
 
@@ -320,11 +296,7 @@ alter table public.notifications add constraint notifications_related_student_id
 
 alter table public.profiles add constraint profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
-alter table public.profiles add constraint profiles_pkey PRIMARY KEY (id);
-
 alter table public.students add constraint students_archived_by_fkey FOREIGN KEY (archived_by) REFERENCES profiles(id) ON DELETE SET NULL;
-
-alter table public.students add constraint students_pkey PRIMARY KEY (id);
 
 CREATE INDEX attendance_circle_date_idx ON public.attendance USING btree (circle_id, attendance_date DESC);
 
